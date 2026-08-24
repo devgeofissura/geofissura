@@ -226,7 +226,22 @@ Três repositórios de aplicação + documentação integrada:
 - **_auto_capture_loop**: escolhe agenda vs intervalo, worker em `asyncio.to_thread` (não bloqueia event loop), sleep 30s
 - **settings.html**: campo Agenda diária
 - **Testes**: test_camera_schedule.py (17), total **362 passando**, ruff clean
-- **Pendente**: deploy no Orange Pi (git pull + restart vision-local)
+- **Deploy validado no Pi em 24/08/26** ✅ (via git bundle; ver nota abaixo)
+
+## ⚠️ GitHub SSH pela porta 443 no Orange Pi (descoberto 24/08/26)
+
+A rede do Pi **intercepta SSH na porta 22** para github.com — host keys apresentados NÃO batem com os oficiais (`uNiVzt...` RSA / `+DiY3wv...` Ed25519, conferidos via api.github.com/meta por TLS). DNS resolve para IP legítimo do GitHub (4.228.31.150), então é proxy transparente do provedor/router, não MITM direcionado.
+
+**Fix aplicado** em `~/.ssh/config` do Pi:
+```
+Host github.com
+    HostName ssh.github.com
+    Port 443
+    User git
+```
+Via 443 os fingerprints batem 100%. **Nunca reverter para porta 22.**
+
+**Fork pendente de sync**: local pusha em `devtiagoabreu/*` (fork); o Pi puxa de `devgeofissura/*` (org). Sem permissão de push na org — sincronizar pelo botão "Sync fork" no GitHub antes do próximo deploy git pull. Deploy do `e4c7877` foi feito via `git bundle` + scp + fetch/merge ff-only.
 
 ### Fase 4 — Visão computacional (em andamento)
 - [Documento completo](.agent/docs/vision-platform-processing-architecture.md)
