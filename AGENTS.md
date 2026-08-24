@@ -248,9 +248,18 @@ Via 443 os fingerprints batem 100%. **Nunca reverter para porta 22.**
 21. Criar migrations: `processing_results`, `tracking_sessions`, `zone_configs` ✅
 22. Implementar `VisionPipeline` + módulos de detecção ✅
 23. Treinar modelos: FissureDetector (Crack-Seg), PPEDetector (SH17), PlateDetector (fast-alpr)
-24. Deploy ONNX Runtime no Orange Pi
-25. Benchmark FPS no Orange Pi
+24. ~~Deploy ONNX Runtime no Orange Pi~~ ✅ (commit `83f7218`, ort 1.29.0 no venv do Pi; modelo via scp, `models/` gitignored)
+25. ~~Benchmark FPS no Orange Pi~~ ✅ (~964 ms/frame ≈ 1 FPS @1080p; PPE = 2 passes ONNX ~1.3s; adequado p/ captura agendada)
 26. Testar pipeline completo: captura → processamento → fila → central
+
+### 14. Backend ONNX Runtime para visão (commit `83f7218`, 24/08/26)
+- **src/vision/onnx_backend.py**: `OnnxYoloDetector` — letterbox 640/pad 114, ORT CPUExecutionProvider, decode `(1,84,8400)`→transpose automático, NMS via cv2.dnn.NMSBoxes, mapeamento inverso de coords, session lazy + cache
+- **Fallback chain nos detectores** (`_load_model`): ultralytics YOLO → OnnxYoloDetector → clássico (fissure/fabric); person/counter/ppe usam COCO `models/yolo11n.onnx`
+- **Export local**: torch 2.13.0+cpu + ultralytics 8.4.127 instalados no Windows; `yolo11n.pt` exportado opset 17 imgsz 640 simplify → `models/yolo11n.onnx` (10.2 MB)
+- **Validação**: bus.jpg (Ultralytics) detecta **4 pessoas** conf 0.90/0.85/0.83/0.40 via backend ONNX próprio
+- **Testes**: tests/test_onnx_backend.py (14) — letterbox math, transpose layouts, NMS conf/class/suppress, integração com modelo real (skip se ausente); total **376 passando**, ruff clean
+- **Deploy no Pi**: onnxruntime 1.29.0 no venv, modelo scp'd, serviço reiniciado e saudável; pipeline E2E validado por task_type (ppe=ONNX×2, structural=ONNX, fissure=clássico)
+- **Limitações conhecidas**: ObjectCounter sem tracking IDs no modo ONNX (contagem per-frame); PPEDetector com COCO não tem classes PPE reais (aguarda item 23); fissure usa fallback clássico até modelo crack treinado
 
 ## Tarefas técnicas pendentes
 
