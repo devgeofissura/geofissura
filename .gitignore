@@ -1,6 +1,7 @@
 # projeto
 variaveis.md
 response_body.txt
+.opencode/context/local-secrets.md
 
 # graphify internal temp files
 graphify-out/.graphify_*

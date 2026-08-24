@@ -1,6 +1,19 @@
 # GeoFissura — Session State
 
-> Última atualização: 2026-08-19
+> Última atualização: 2026-08-24
+
+## Orange Pi — Acesso SSH
+
+| Campo | Valor |
+|---|---|
+| Host | `192.168.0.189` |
+| User | `geofissura` |
+| Repo path | `/home/geofissura/dev/vision-platform-local` |
+| Serviço systemd | `vision-local` |
+
+**Senha**: consulte o usuário — NUNCA committar.
+
+**Workflow de deploy**: SSH direto via `ssh geofissura@192.168.0.189` (chave ed25519 configurada). Sudo sem senha para systemctl/journalctl. Sempre dar `git pull` e `sudo systemctl restart vision-local` via SSH.
 
 ## Câmera de teste
 
@@ -151,30 +164,78 @@ Três repositórios de aplicação + documentação integrada:
 - **Decisão**: Ultralytics YOLO unificado para todos os módulos, ONNX Runtime para edge
 - **Documento**: `.agent/docs/vision-platform-processing-architecture.md`
 
+### 10. Vision pipeline completo + dashboard (commit `e6cf3f6`)
+- **ORM models**: ProcessingResult, TrackingSession, ZoneConfig
+- **Alembic migrations**: 004-007 (processing_results, tracking_sessions, zone_configs, observation processing_status)
+- **src/vision/**: BaseDetector ABC + 6 detectores (fissure, person, PPE, plate, counter, fabric)
+- **VisionPipeline**: orquestrador com routing por task_type
+- **Background processing loop**: `_processing_loop()` no lifespan da FastAPI
+- **Dashboard pages**: processing (list/detail), zones (CRUD com HTMX)
+- **API endpoints**: processing/results, processing/status, zones CRUD
+- **Bugfixes**: PlateDetector null config, _detect_alpr None guard, CONNECTION_TYPES missing
+- **213 testes passando**, ruff lint clean
+
+### 11. Deploy no Orange Pi + Setup service (commit `f6ecb87`)
+- **deploy/setup-service.sh**: script one-shot (migrations + systemd + enable + start)
+- **systemd service**: vision-local.service criado e rodando
+- **SSH key-based auth**: ed25519 configurado, acesso direto ao Orange Pi
+- **Sudo sem senha**: systemctl + journalctl via sudoers.d
+- **Streaming ao vivo funcionando**: 1920x1080, JPEG score 1.0
+- **Captura manual funcionando**: POST /dashboard/monitoring/capture retorna 200 OK em ~1.6s
+
+### 12. Fix captura + Console logs (commit `bd452e4`)
+- **asyncio.to_thread**: CaptureWorker rodando em thread separada para não bloquear event loop
+- **Browser console logs**: JavaScript intercepta form, loga `[CAPTURE]` no F12 Console
+- **Todos endpoints dashboard**: 200 OK verificados via curl
+
 ## Próximos passos (MVP Intelbras)
 
-### Fase 1 — Deploy no hardware (próximo)
+### Fase 1 — Deploy no hardware (CONCLUÍDA ✅)
 1. ~~Confirmar modelo exato da câmera Intelbras e topologia de rede~~
-2. **Clonar repos no Orange Pi e configurar .env**
-3. **Rodar Alembic migrations**
-4. **Testar RTSP manualmente no Orange Pi**
-5. **Criar serviço persistente** (systemd)
-6. **Validar: captura → save → delivery → central receive**
+2. ~~Clonar repos no Orange Pi e configurar .env~~
+3. ~~Rodar Alembic migrations~~
+4. ~~Testar RTSP manualmente no Orange Pi~~
+5. ~~Criar serviço persistente (systemd)~~
+6. ~~Validar: captura → save → delivery → central receive~~
 
-### Fase 2 — Resiliência
+### Fase 2 — Resiliência (próximo)
 7. Validar reboot automático
 8. Validar perda de rede → reconexão
 9. Validar perda da câmera → retry
 10. Testar delivery_queue sob carga
 
-### Fase 3 — Visão computacional (futuro)
+### Fase 3 — Settings Global + MQTT + Sensores (APROVADO — em andamento)
+**Plano completo**: `.agent/docs/plan-settings-mqtt.md`
+
+11. ~~**SystemSettings ORM + migration 008** — tabela key-value para configurações globais~~ ✅ `19df42e`
+12. ~~**global_settings.py** — get_setting(), set_setting(), seed defaults, cache, getters tipados~~ ✅ `4a9dbe2` (29 testes, total 242)
+13. ~~**Dashboard settings completo** — todas seções (Geral, Captura, Câmera, Delivery, MQTT, Processamento)~~ ✅ `7a82a79` (grava no SystemSettings, sem restart)
+14. ~~**device_config.py** — fallback device.connection_config → SystemSettings → .env~~ ✅ `a27f8a5`
+15. ~~**Atualizar CaptureWorker** — usar resolve_device_config()~~ ✅ `a27f8a5` (273 testes, total; deploy validado no Orange Pi)
+16. ~~**SensorReading ORM + migration 009** — tabela para dados de sensores~~ ✅ `fa87098` (6 testes, total 279)
+17. ~~**Mosquitto install** — deploy/setup-mqtt.sh~~ ✅ `fcef430` (+ .gitattributes LF); instalado no Pi 16/08/26, usuário `vision`, senha em SystemSettings
+18. ~~**MQTT client + sensor_handler** — paho-mqtt, subscribe geofissura/+/sensors~~ ✅ `507e762` (34 testes, total 313; aguardando sync do fork p/ deploy)
+19. ~~**Dashboard sensores** — página com leituras em tempo real~~ ✅ `bef71ff` (16 testes, total 329)
+20. ~~**Testes** — API settings + reconnect MQTT~~ ✅ `b105ddc` (345 testes no total)
+
+### Fase 3 — CONCLUÍDA ✅ (100% em produção no Pi: Mosquitto instalado/configurado, MQTT conectado, E2E sensor validado em 16/08/26; script corrigido em `b0c2ca6`; acesso SSH externo via `94550ac37bb5.sn.mynetname.net`)
+
+### 13. Captura agendada por horários do dia (commit `e4c7877`, 24/08/26)
+- **src/camera/schedule.py**: `parse_schedule()` + `should_capture()` com catch-up (slot vencido captura 1x pelo mais recente) e timezone da setting (`America/Sao_Paulo` default)
+- **Nova setting** `capture_schedule` (default `07:00,12:00,23:00`); vazia = modo intervalo antigo
+- **_auto_capture_loop**: escolhe agenda vs intervalo, worker em `asyncio.to_thread` (não bloqueia event loop), sleep 30s
+- **settings.html**: campo Agenda diária
+- **Testes**: test_camera_schedule.py (17), total **362 passando**, ruff clean
+- **Pendente**: deploy no Orange Pi (git pull + restart vision-local)
+
+### Fase 4 — Visão computacional (em andamento)
 - [Documento completo](.agent/docs/vision-platform-processing-architecture.md)
-11. Criar migrations: `processing_results`, `tracking_sessions`, `zone_configs`
-12. Implementar `VisionPipeline` + módulos de detecção
-13. Treinar modelos: FissureDetector (Crack-Seg), PPEDetector (SH17), PlateDetector (fast-alpr)
-14. Deploy ONNX Runtime no Orange Pi
-15. Benchmark FPS no Orange Pi
-16. Testar pipeline completo: captura → processamento → fila → central
+21. Criar migrations: `processing_results`, `tracking_sessions`, `zone_configs` ✅
+22. Implementar `VisionPipeline` + módulos de detecção ✅
+23. Treinar modelos: FissureDetector (Crack-Seg), PPEDetector (SH17), PlateDetector (fast-alpr)
+24. Deploy ONNX Runtime no Orange Pi
+25. Benchmark FPS no Orange Pi
+26. Testar pipeline completo: captura → processamento → fila → central
 
 ## Tarefas técnicas pendentes
 
@@ -182,9 +243,14 @@ Três repositórios de aplicação + documentação integrada:
 - ~~Conectar `capture_worker.py` ao banco de dados~~ ✅
 - ~~Implementar fila `delivery_queue` com retry~~ ✅
 - ~~Rodar migrations com Alembic~~ ✅
-- **Configurar `.env` com credenciais reais da câmera** ← Orange Pi
-- **Testar RTSP contra a câmera Intelbras física** ← Orange Pi
-- **Configurar systemd service** ← Orange Pi
+- ~~Configurar `.env` com credenciais reais da câmera~~ ✅ Orange Pi
+- ~~Testar RTSP contra a câmera Intelbras física~~ ✅ Orange Pi
+- ~~Configurar systemd service~~ ✅ Orange Pi
+- ~~SystemSettings ORM + global_settings~~ ✅ commits `19df42e`, `4a9dbe2`
+- ~~Dashboard settings completo~~ ✅ commit `7a82a79`
+- ~~device_config.py fallback + CaptureWorker~~ ✅ commit `a27f8a5`
+- **MQTT client + Mosquitto** ← Fase 3 (próximo)
+- **SensorReading ORM** ← Fase 3
 
 ### vision-platform-central
 - ~~Implementar polling periódico do local~~ ✅
