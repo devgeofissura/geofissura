@@ -250,7 +250,17 @@ Via 443 os fingerprints batem 100%. **Nunca reverter para porta 22.**
 23. Treinar modelos: FissureDetector (Crack-Seg), PPEDetector (SH17), PlateDetector (fast-alpr)
 24. ~~Deploy ONNX Runtime no Orange Pi~~ ✅ (commit `83f7218`, ort 1.29.0 no venv do Pi; modelo via scp, `models/` gitignored)
 25. ~~Benchmark FPS no Orange Pi~~ ✅ (~964 ms/frame ≈ 1 FPS @1080p; PPE = 2 passes ONNX ~1.3s; adequado p/ captura agendada)
-26. Testar pipeline completo: captura → processamento → fila → central
+26. ~~Testar pipeline completo: captura → processamento → fila → central~~ ✅ (25/08/26, E2E validado no Pi)
+
+### 15. Central co-localizada no Pi + pipeline E2E completo (25/08/26)
+- **vision-platform-central instalado no Pi**: clone do fork `devtiagoabreu/vision-platform-central` em `~/dev/vision-platform-central`, venv py3.13, DB `vision_central` (role superuser `geofissura` via peer auth; role `vision` não tem CREATEDB), migrations 001+002 aplicadas
+- **Serviço systemd `vision-platform-central.service`** (porta 8081, User=geofissura) — unit versionado em `deploy/unit/` do repo central; sudoers só libera systemctl/journalctl sem senha
+- **Tokens**: local valida incoming com `LOCAL_API_TOKEN`; central valida delivery com `CENTRAL_API_TOKEN` — local `.env` agora aponta `CENTRAL_API_BASE_URL=http://localhost:8081`
+- **Bug de design corrigido (commit `8305ca8`)**: observações nasciam `processing_status="none"` e o loop só processa `"pending"` — nada fazia a transição. Fix: capture_worker seta `"pending"` quando settings `processing_enabled=true` + `processing_auto_on_capture=true` (3 testes novos, total **379**)
+- **Fix central (`331716f`)**: psutil adicionado ao pyproject (faltava como dependência)
+- **E2E validado no Pi**: captura 1920×1080 → auto-processamento completed (fissure classical-cv conf 1.0) → delivery delivered:1 → central received → collector ack. Obs antigas (15) drenadas na subida da central
+- **Deploy via git bundle** novamente (fork pendente de sync: local `8305ca8`, central `331716f`)
+- **Quirk descoberto**: heredoc do PowerShell manda CRLF pelo stdin ssh — sanitizar com `tr -d '\r' | bash`; `.env` com `(` no valor não pode ser `source`ado pelo bash
 
 ### 14. Backend ONNX Runtime para visão (commit `83f7218`, 24/08/26)
 - **src/vision/onnx_backend.py**: `OnnxYoloDetector` — letterbox 640/pad 114, ORT CPUExecutionProvider, decode `(1,84,8400)`→transpose automático, NMS via cv2.dnn.NMSBoxes, mapeamento inverso de coords, session lazy + cache
