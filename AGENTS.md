@@ -271,6 +271,23 @@ Via 443 os fingerprints batem 100%. **Nunca reverter para porta 22.**
 - **Deploy no Pi**: onnxruntime 1.29.0 no venv, modelo scp'd, serviço reiniciado e saudável; pipeline E2E validado por task_type (ppe=ONNX×2, structural=ONNX, fissure=clássico)
 - **Limitações conhecidas**: ObjectCounter sem tracking IDs no modo ONNX (contagem per-frame); PPEDetector com COCO não tem classes PPE reais (aguarda item 23); fissure usa fallback clássico até modelo crack treinado
 
+### 16. Módulo de treinamento de fissuras — dashboard web (commit `3a7559f`, 26/08/26)
+- **Spec completa**: `.agent/docs/crack-monitoring-module.md` (2052 linhas) — etiqueta física com 6 marcadores (L1-L3, R1-R3), círculo grande, linhas AB/CD, tarja azul
+- **src/vision/crack_label_processor.py** (534 linhas): `CrackLabelProcessor` — detecção de cantos (Harris), marcadores (contornos coloridos), círculo (Hough), linhas (HoughP), interseção, distâncias, ângulos, overlay verde com cv2
+- **ORM models**: `CrackInstallation` + `CrackReference` em `src/storage/models.py`
+- **Migration 010_crack_installations**: tabelas `crack_installations` e `crack_references` (JSON fields para geometria)
+- **Dashboard routes** (6 endpoints):
+  - `GET /dashboard/crack` — treinamento com streamer ao vivo
+  - `POST /dashboard/crack/capture` — captura via CaptureWorker (retorna JSON)
+  - `POST /dashboard/crack/process` — processamento geométrico (retorna overlay base64)
+  - `POST /dashboard/crack/reference` — salva referência no DB
+  - `GET /dashboard/crack/installations` — lista de instalações
+  - `POST /dashboard/crack/installations` — cria instalação (HTMX)
+  - `DELETE /dashboard/crack/installations/{id}` — exclui (HTMX)
+- **Templates**: `crack_training.html` (streamer + overlay + save ref), `crack_installations.html` (CRUD com HTMX)
+- **Sidebar**: link "Fissura" adicionado em `base_local.html`
+- **384 testes passando**, ruff clean
+
 ## Tarefas técnicas pendentes
 
 ### vision-platform-local
