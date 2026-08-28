@@ -313,7 +313,8 @@ Via 443 os fingerprints batem 100%. **Nunca reverter para porta 22.**
 - **`settings.html`** — nova seção "🧵 Inspeção de Tecido" (largura, velocidade, lote, limite ASTM).
 - **`/dashboard/fabric/detect`** — agora retorna métricas completas: `detections` (com length_cm/width_cm/area_cm2/points), `total_points`, `points_per_100m2`, `threshold`, `pass_meters`, **`accepted`** (pts_per_100 ≤ threshold → veredito), `calibrated`, `fabric_width_cm`. `SETTING_FORM_KEYS` inclui as 4 novas chaves.
 - **Testes**: `test_fabric_metrics.py` (25) + integração `test_fabric_training.py` (16, inclui veredito accepted e severidade hole=high). Total **517 passando**, ruff clean.
-- ⚠️ **Deploy no Pi PENDENTE**: commit `6a6becd` pusheado no fork `devtiagoabreu` (origin). Rede local desta máquina é `192.168.15.x`, Pi em `192.168.0.x` sem rota; hostname externo `94550ac37bb5.sn.mynetname.net:443` deu timeout. Deploy via bundle/SSH quando houver acesso à LAN do Pi.
+- ✅ **Deploy no Pi CONCLUÍDO (28/08/26)**: commit `6a6becd` pusheado no fork `devtiagoabreu` (origin). Deploy via git bundle em `deploy-branch` (`e87e627c → 6a6becda`), serviço `vision-local` active, health ok, `fabric_metrics` validado.
+- ⚠️ **Acesso SSH externo ao Pi**: usar **porta 22** com o hostname `94550ac37bb5.sn.mynetname.net` — `ssh geofissura@94550ac37bb5.sn.mynetname.net` (porta 443 deu timeout). A máquina local em rede `192.168.15.x` NÃO tem rota para a LAN `192.168.0.x` do Pi; usar SEMPRE o hostname externo.
 
 
 
