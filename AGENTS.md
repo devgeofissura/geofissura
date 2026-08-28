@@ -1,6 +1,6 @@
 # GeoFissura — Session State
 
-> Última atualização: 2026-08-24
+> Última atualização: 2026-08-28
 
 ## Orange Pi — Acesso SSH
 
@@ -297,6 +297,23 @@ Via 443 os fingerprints batem 100%. **Nunca reverter para porta 22.**
   - **Dashboard `/dashboard/fabric`**: página com streamer, capture, detect (overlay base64), form de anotação e lista (HTMX).
 - **Fix status code (dashboard routes)**: `crack/process`, `crack/reference`, `fabric/capture`, `fabric/detect` retornavam tuplas `(dict, int)` SEM anotação de retorno — o FastAPI serializava a tupla como body (lista) com status 200, e 400/401/404/500 nunca eram aplicados. Corrigido para `JSONResponse(status_code=...)` explícito (bug latente pré-existente nos crack routes).
 - **Testes**: `test_overlay.py` (16), `test_fabric_training.py` (15), `test_vision_stream.py` (7). Total **491 passando**, ruff clean. Deploy de bundle validado no Pi em 28/08/26 (migration 012 aplicada, `/dashboard/fabric` 200).
+
+### 18. Métricas de inspeção de tecido — 4-Point System (commit `6a6becd`, 28/08/26)
+- **`src/vision/fabric_metrics.py`** (novo módulo, 210 linhas):
+  - **`FabricCalibrator`** — calibração px↔cm a partir da largura do tecido (selvedge a selvedge); `calibrated` quando `fabric_width_cm>0` e `fabric_width_px>0`; `px_per_cm`, `px_to_cm`, `area_px_to_cm2`. Sem calibração = fallback em pixels.
+  - **`score_defect(defect_type, length_mm)`** — **Sistema de 4 Pontos (ASTM D5430)**: 1pt ≤75mm, 2pt 75–150mm, 3pt 150–230mm, 4pt >230mm; **`hole`/`tear` sempre 4pt** (máx 4pt/defeito). `MAX_POINTS_PER_DEFECT=4.0`, `POINT_THRESHOLDS_MM=(75,150,230)`.
+  - **`measure_defects(detections, calibrator, frame_width_px)`** → `list[DefectMeasurement]` (defect_type, confidence, bbox_px, length_cm, width_cm, area_cm2, points, severity).
+  - **`points_per_100m2(total_points, inspected_meters, fabric_width_cm)`** — fórmula ASTM `(pts×100000)/(metros×largura_mm)`; 0.0 em inputs inválidos.
+  - **`RollMeterageEstimator`** — metragem estimada por `feed_rate_m_min` (m/min × elapsed) com fallback `meter_per_frame; `advance`/`estimate_meters`/`reset`.
+- **`FabricDefectDetector`** (`fabric_defect_detector.py`):
+  - Classes trocadas para o modelo open-source **`mashaalzulfikar/Edge-Inference-Textile-Anomaly-Localisation-System`** (97% mAP@0.5): `stain (0)`, `abrasion (1)`, `tear (2)`, `hole (3)` — substituiu `hole/stain/line/knot`.
+  - Fallback clássico: `line`→`tear` (aspect > 8), `hole`, `stain`.
+  - Novo **`_attach_measurements(results, frame)`** — anexa `length_cm`/`width_cm`/`area_cm2`/`points` (via `FabricCalibrator` + `measure_defects`) ao `result_data` de cada detecção; try/except silencioso; `detect()` chama ao final.
+- **`src/config/global_settings.py`** — 4 novas settings: `fabric_width_cm` (default `150`), `fabric_feed_rate_m_min` (default `20`), `fabric_pass_meters` (default `100`), `fabric_point_threshold` (default `24`).
+- **`settings.html`** — nova seção "🧵 Inspeção de Tecido" (largura, velocidade, lote, limite ASTM).
+- **`/dashboard/fabric/detect`** — agora retorna métricas completas: `detections` (com length_cm/width_cm/area_cm2/points), `total_points`, `points_per_100m2`, `threshold`, `pass_meters`, **`accepted`** (pts_per_100 ≤ threshold → veredito), `calibrated`, `fabric_width_cm`. `SETTING_FORM_KEYS` inclui as 4 novas chaves.
+- **Testes**: `test_fabric_metrics.py` (25) + integração `test_fabric_training.py` (16, inclui veredito accepted e severidade hole=high). Total **517 passando**, ruff clean.
+- ⚠️ **Deploy no Pi PENDENTE**: commit `6a6becd` pusheado no fork `devtiagoabreu` (origin). Rede local desta máquina é `192.168.15.x`, Pi em `192.168.0.x` sem rota; hostname externo `94550ac37bb5.sn.mynetname.net:443` deu timeout. Deploy via bundle/SSH quando houver acesso à LAN do Pi.
 
 
 
