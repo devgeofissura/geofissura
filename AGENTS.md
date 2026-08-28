@@ -288,7 +288,17 @@ Via 443 os fingerprints batem 100%. **Nunca reverter para porta 22.**
 - **Sidebar**: link "Fissura" adicionado em `base_local.html`
 - **384 testes passando**, ruff clean
 
-## Tarefas técnicas pendentes
+### 17. Seletor de visão por slot + fluxo de treinamento de tecido (commit `e87e627`, 28/08/26)
+- **`/api/v1/stream/{camera_id}/vision`** (routes.py): stream MJPEG que roda qualquer `task_type` de `LIVE_TASK_TYPES = ["person_tracking", "fabric_quality", "fissure", "ppe", "plate"]`; cada slot/câmera escolhe sua própria detecção. `/tracked` mantido como alias backward-compat para `person_tracking`. Token via `?token=` ou `X-Api-Token` (401), task_type inválido → 400.
+- **`monitoring_multi.html`**: seletor "Visão" por slot que troca o stream `/vision?task_type=...`; label de contagem dinâmico por tipo (pessoas/defeitos/fissuras/ocorrências/placas).
+- **Fluxo de treinamento/anotação de tecido**:
+  - **ORM `FabricAnnotation`** + **migration `012_fabric_annotations`** (tabela `fabric_annotations`: annotation_id, observation_id, camera_id, defect_type, severity, bbox JSON, confidence, source, is_active).
+  - **`overlay.py`** (`draw_detection_results`) — overlay genérico de boxes tipados usado pelo stream ao vivo e pelo fabric detect.
+  - **Dashboard `/dashboard/fabric`**: página com streamer, capture, detect (overlay base64), form de anotação e lista (HTMX).
+- **Fix status code (dashboard routes)**: `crack/process`, `crack/reference`, `fabric/capture`, `fabric/detect` retornavam tuplas `(dict, int)` SEM anotação de retorno — o FastAPI serializava a tupla como body (lista) com status 200, e 400/401/404/500 nunca eram aplicados. Corrigido para `JSONResponse(status_code=...)` explícito (bug latente pré-existente nos crack routes).
+- **Testes**: `test_overlay.py` (16), `test_fabric_training.py` (15), `test_vision_stream.py` (7). Total **491 passando**, ruff clean. Deploy de bundle validado no Pi em 28/08/26 (migration 012 aplicada, `/dashboard/fabric` 200).
+
+
 
 ### vision-platform-local
 - ~~Conectar `capture_worker.py` ao banco de dados~~ ✅
