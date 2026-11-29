@@ -1,6 +1,6 @@
 # GeoFissura — Session State
 
-> Última atualização: 2026-08-28
+> Última atualização: 2026-11-29
 
 ## Orange Pi — Acesso SSH
 
@@ -414,6 +414,38 @@ sudo systemctl enable --now vision-central
 - Documento principal: `.agent/docs/vision_platform_integrada.md`
 - Roadmap: `.agent/docs/vision-platform-roadmap.md`
 - Seção 16 = MVP briefing detalhado com requisitos, API, validação, testes de aceite
+
+## Infraestrutura local — acesso remoto ao MQTT (29/11/2026)
+
+- Cliente MQTT próprio em `E:\dev\mqtt-web` (`127.0.0.1:8080`), MQTT.js local e
+  proxy WebSocket `/mqtt` → Mosquitto `127.0.0.1:9001`.
+- `cloudflared` 2026.11.2 em `C:\Program Files (x86)\cloudflared\cloudflared.exe`.
+  **Quick tunnel encerrado**; túnel nomeado `geofissura-local` ativo com 4
+  conexões. URL pública: **`https://mqtt.geofissura.com.br`** (protegida por
+  Cloudflare Access — One-time PIN para `geofissuramto@gmail.com`).
+- **Domínio correto: `geofissura.com.br`** — site permanece na Vercel, mas a
+  autoridade DNS agora é a **Cloudflare** (Full Setup, plano Free). NS
+  `coby.ns.cloudflare.com` / `gail.ns.cloudflare.com` já delegados no
+  registro.br; zona `active`, `DS_COUNT=0`, site `200`. Partial Setup foi
+  descartado (exige Business/Enterprise). CNAME definitivo:
+  `mqtt → e77b96a5-0dc3-4f5e-bb32-4c3e9799f307.cfargotunnel.com`.
+- Túnel: UUID `e77b96a5-0dc3-4f5e-bb32-4c3e9799f307`; ingress exclusivo
+  `mqtt.geofissura.com.br → http://127.0.0.1:8080` + catch-all `404`.
+- Scripts em `E:\dev\mqtt-web\`: `setup-cloudflare-tunnel.ps1` (idempotente),
+  `start-cloudflared.ps1` (usa `tunnel run`, não `run <nome>`),
+  `start-mosquitto.ps1`, `validate-tunnel.ps1` (E2E sem Access, restaura estado)
+  e `test-tunnel.js`.
+- MCP `cloudflare-api` conectado via OAuth (`https://mcp.cloudflare.com/mcp`).
+  Zona `58f3a87f5e842756ad1c902354fad2ca`; app Access `GeoFissura MQTT`
+  (`19c5c627-d795-4663-9517-c56e1f1f0c6e`) e política
+  `GeoFissura MQTT Operators` (`4ad197a2-1e07-49ce-9133-4639b565e464`)
+  criados via MCP. `cert.pem` gerado por `cloudflared tunnel login`.
+- **Validação E2E em 29/11/2026:** `CONECTADO` + `MENSAGEM test/tunnel = ok`
+  por `wss`, com usuário temporário removido ao final. Access redireciona
+  clientes sem cookie (inclusive `/mqtt`).
+- **Nunca expor** `:28894` (OpenCode), `:5050` (pgAdmin) ou `:5432` (Postgres).
+- Documentação: `.agent/docs/infraestrutura-local.md`,
+  `mqtt-cliente-web.md`, `cloudflare-tunnel.md`, `runbook-infraestrutura.md`.
 
 ## Comandos úteis
 

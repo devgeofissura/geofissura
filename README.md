@@ -101,6 +101,18 @@ src/
     └── auth.ts              # NextAuth config
 ```
 
+## Documentação de Infraestrutura
+
+A operação da estação local (serviços, MQTT, túnel Cloudflare, IP e runbook)
+está em `.agent/docs/`:
+
+- [Infraestrutura local](.agent/docs/infraestrutura-local.md)
+- [Cliente MQTT web](.agent/docs/mqtt-cliente-web.md)
+- [Cloudflare Tunnel e domínio](.agent/docs/cloudflare-tunnel.md)
+- [IP público](.agent/docs/rede-ip-publico.md)
+- [Runbook](.agent/docs/runbook-infraestrutura.md)
+- [Registro da sessão (nov/2026)](.agent/docs/sessao-infraestrutura-2026-11.md)
+
 ## Licença
 
 MIT
