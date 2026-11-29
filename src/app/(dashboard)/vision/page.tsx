@@ -2,6 +2,10 @@ import { db } from "@/lib/db"
 import { visionDevices, visionObservations } from "@/lib/db/schema/vision"
 import { Eye, Camera, Activity, AlertTriangle } from "lucide-react"
 
+// As tabelas de visão são consultadas em runtime; sem isso o Next tenta
+// pré-renderizar a página no build e falha se a migration não foi aplicada.
+export const dynamic = "force-dynamic"
+
 export default async function VisionPage() {
   const devices = await db.select().from(visionDevices)
     .orderBy(visionDevices.createdAt)

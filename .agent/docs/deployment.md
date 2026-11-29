@@ -34,6 +34,11 @@ pnpm build
 # Deploy automático: `git push origin main` no fork devgeofissura/geofissura
 ```
 
+> A Vercel **não executa migrations**. A cada nova migration (ex.:
+> `0013_create_vision_tables.sql`), rode `node scripts/migrate.js` com
+> `DATABASE_URL` apontando para o Neon de produção **antes** de publicar.
+> A página `/vision` usa `force-dynamic` para não consultar o banco no build.
+
 ---
 
 ## Variáveis de Ambiente
