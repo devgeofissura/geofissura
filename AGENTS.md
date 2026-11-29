@@ -458,6 +458,22 @@ sudo systemctl enable --now vision-central
   normal; nunca `--force` na `main`. Ver
   `.agent/docs/workflow-git-vercel.md`.
 
+## Multi-tenant — ADMIN proprietário (29/11/2026)
+
+- Cadastro público em `/register` cria a **empresa (cliente)** e o email/senha
+  usados viram `ADMIN` dela (`clientes.owner_user_id = usuario.id`).
+- Papéis: `SUPER` (tudo), `ADMIN` (cliente principal + filiais que cadastrou),
+  `USER` (gestor/engenheiro), `VIEWER` (leitura). Sem novos roles.
+- `areareversa@gmail.com` = usuário 10, `ADMIN` do cliente matriz
+  `Área Reversa` (`id=4`, slug `area-reversa`); senha já definida e conferida.
+- Migration `0014_client_owner.sql` aplicada no Neon; a Vercel não aplica
+  migrations. Não usar `scripts/migrate.js` em produção (reexecuta `0008`).
+- Escopo centralizado em `src/lib/cliente.ts`; `session.user.id` vem de
+  `token.sub` e é essencial para o ADMIN enxergar/criar suas filiais.
+- Depois de trocar role no banco, o usuário precisa fazer login novamente.
+- Validação E2E local: 24/24 checagens, dados temporários removidos.
+  Documentação: `.agent/docs/multi-tenant-admin.md`.
+
 ## Comandos úteis
 
 ```bash

@@ -8,12 +8,14 @@ declare module "next-auth" {
       name: string
       role: string
       clienteId: number
+      ownedClienteIds: number[]
     }
   }
 
   interface User {
     clienteId: number
     role: string
+    ownedClienteIds: number[]
   }
 }
 
@@ -21,5 +23,6 @@ declare module "next-auth/jwt" {
   interface JWT {
     clienteId: number
     role: string
+    ownedClienteIds: number[]
   }
 }

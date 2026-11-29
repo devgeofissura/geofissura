@@ -8,7 +8,8 @@ export default withAuth({
         pathname === "/" ||
         pathname.startsWith("/login") ||
         pathname.startsWith("/register") ||
-        pathname.startsWith("/api/auth")
+        pathname.startsWith("/api/auth") ||
+        pathname.startsWith("/api/register")
 
       if (isPublic) return true
       return !!token

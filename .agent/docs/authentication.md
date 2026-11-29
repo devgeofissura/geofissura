@@ -38,8 +38,9 @@ O token JWT é estendido com campos customizados:
 | `token.sub` | string | ID do usuário |
 | `token.email` | string | Email do usuário |
 | `token.name` | string | Nome do usuário |
-| `token.clienteId` | number | ID do cliente (multi-tenant) |
+| `token.clienteId` | number | ID do cliente principal (multi-tenant) |
 | `token.role` | string | Role do usuário |
+| `token.ownedClienteIds` | number[] | Clientes cujo `owner_user_id` é o usuário (ADMIN) |
 
 ---
 
@@ -53,8 +54,10 @@ interface Session {
     id: string;
     email: string;
     name: string;
+    id: string;                 // = token.sub (necessário para escopo)
     role: string;      // "SUPER" | "ADMIN" | "USER" | "VIEWER"
-    clienteId: number;  // ID do cliente dono
+    clienteId: number;  // ID do cliente principal
+    ownedClienteIds: number[];  // clientes criados por este ADMIN
   };
 }
 ```
@@ -63,10 +66,12 @@ interface Session {
 
 ## Roles
 
+> Detalhes do escopo por cliente: [multi-tenant-admin.md](./multi-tenant-admin.md).
+
 | Role | Descrição | Permissões |
 |------|-----------|-----------|
 | **SUPER** | Super-admin da plataforma | Acesso total: todos os clientes, billing, CRUD de clientes, hard delete |
-| **ADMIN** | Admin do cliente | Gerencia usuários e configurações do seu cliente |
+| **ADMIN** | Dono da empresa | Gerencia seu cliente principal e os clientes que cadastrou; cria gestores/engenheiros (`USER`) |
 | **USER** | Usuário comum | CRUD de edificações, sensores, visualização de dados |
 | **VIEWER** | Somente leitura | Apenas visualização de dados |
 
@@ -75,7 +80,7 @@ interface Session {
 | Recurso | SUPER | ADMIN | USER | VIEWER |
 |---------|-------|-------|------|--------|
 | Ver todos os clientes | ✅ | ❌ | ❌ | ❌ |
-| CRUD clientes | ✅ | ❌ | ❌ | ❌ |
+| CRUD clientes | ✅ | ✅ (próprios) | ❌ | ❌ |
 | Gerenciar billing | ✅ | ❌ | ❌ | ❌ |
 | Gerenciar usuários do cliente | ✅ | ✅ | ❌ | ❌ |
 | CRUD edificações | ✅ | ✅ | ✅ | ❌ (leitura) |
@@ -121,6 +126,7 @@ export const config = {
 | `/login` | Página de login |
 | `/register` | Página de registro |
 | `/api/auth/*` | Endpoints NextAuth |
+| `/api/register` | Cria empresa + ADMIN |
 
 Todas as outras rotas exigem JWT válido.
 

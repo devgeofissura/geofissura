@@ -61,6 +61,12 @@ export default function LoginPage() {
             Entrar
           </Button>
         </form>
+        <p className="text-center text-sm text-[var(--text-secondary)]">
+          Ainda não tem empresa cadastrada?{" "}
+          <a href="/register" className="text-[var(--brand)] hover:underline">
+            Criar conta
+          </a>
+        </p>
       </div>
     </div>
   )

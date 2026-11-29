@@ -46,6 +46,8 @@ interface UserListProps {
 }
 
 function UserList({ clienteId, back, clienteNome }: UserListProps) {
+  const { data: session } = useSession()
+  const isSuper = session?.user?.role === "SUPER"
   const [usuarios, setUsuarios] = useState<Usuario[]>([])
   const [loading, setLoading] = useState(true)
   const [showForm, setShowForm] = useState(false)
@@ -95,8 +97,11 @@ function UserList({ clienteId, back, clienteNome }: UserListProps) {
 
   async function handleDelete(id: number, nome: string) {
     if (!confirm(`Excluir "${nome}"?`)) return
-    try { await fetch(`/api/usuarios/${id}`, { method: "DELETE" }); toast.success("Excluído"); load() }
-    catch { toast.error("Erro ao excluir") }
+    try {
+      const res = await fetch(`/api/usuarios/${id}`, { method: "DELETE" })
+      if (!res.ok) throw new Error()
+      toast.success("Excluído"); load()
+    } catch { toast.error("Erro ao excluir") }
   }
 
   async function handleResetPassword(id: number) {
@@ -152,8 +157,8 @@ function UserList({ clienteId, back, clienteNome }: UserListProps) {
             <Label>Papel</Label>
             <select name="role" className="w-full rounded-lg border border-[var(--border)] bg-[var(--bg-primary)] text-[var(--text-primary)] px-3 py-2 text-sm" defaultValue="USER">
               <option value="VIEWER">Visualizador</option>
-              <option value="USER">Usuário</option>
-              {!back && <option value="ADMIN">Administrador</option>}
+              <option value="USER">Gestor / Engenheiro (Usuário)</option>
+              {isSuper && <option value="ADMIN">Administrador</option>}
             </select>
           </div>
           <div className="flex gap-2">
@@ -189,8 +194,8 @@ function UserList({ clienteId, back, clienteNome }: UserListProps) {
                       <select defaultValue={u.role} onChange={(e) => setEditForm((f) => ({ ...f, role: e.target.value }))}
                         className="w-full rounded border border-[var(--border)] bg-[var(--bg-primary)] text-[var(--text-primary)] px-2 py-1 text-sm">
                         <option value="VIEWER">Viewer</option>
-                        <option value="USER">User</option>
-                        <option value="ADMIN">Admin</option>
+                        <option value="USER">Gestor / Engenheiro (User)</option>
+                        {isSuper && <option value="ADMIN">Admin</option>}
                       </select>
                     </div>
                     <div className="col-span-3 flex gap-1 justify-end">
@@ -260,6 +265,9 @@ function UserList({ clienteId, back, clienteNome }: UserListProps) {
 
 function ClientesTab() {
   const router = useRouter()
+  const { data: session } = useSession()
+  const isSuper = session?.user?.role === "SUPER"
+  const clienteId = (session?.user as any)?.clienteId as number | undefined
   const [clientes, setClientes] = useState<Cliente[]>([])
   const [allUsers, setAllUsers] = useState<Usuario[]>([])
   const [loading, setLoading] = useState(true)
@@ -313,7 +321,9 @@ function ClientesTab() {
   return (
     <div className="space-y-4">
       <div className="flex items-center justify-between">
-        <p className="text-sm text-[var(--text-secondary)]">Clientes cadastrados no sistema</p>
+        <p className="text-sm text-[var(--text-secondary)]">
+          {isSuper ? "Clientes cadastrados no sistema" : "Clientes cadastrados por você"}
+        </p>
         <Button onClick={() => setShowForm(!showForm)} size="sm"><Plus className="mr-1 h-4 w-4" />Novo Cliente</Button>
       </div>
 
@@ -376,9 +386,11 @@ function ClientesTab() {
                         <Button variant="ghost" size="sm" onClick={(e) => { e.stopPropagation(); setEditingId(t.id); setEditForm({ nome: t.nome, slug: t.slug }) }}>
                           <Pencil className="h-4 w-4" />
                         </Button>
-                        <Button variant="ghost" size="sm" onClick={(e) => { e.stopPropagation(); handleDelete(t.id, t.nome) }} className="text-red-500 hover:text-red-700">
-                          <Trash2 className="h-4 w-4" />
-                        </Button>
+                        {(isSuper || t.id !== clienteId) && (
+                          <Button variant="ghost" size="sm" onClick={(e) => { e.stopPropagation(); handleDelete(t.id, t.nome) }} className="text-red-500 hover:text-red-700">
+                            <Trash2 className="h-4 w-4" />
+                          </Button>
+                        )}
                       </div>
                     </>
                   )}
@@ -394,10 +406,13 @@ function ClientesTab() {
 
 export default function AdminPage() {
   const [tab, setTab] = useState<"usuarios" | "clientes" | "tipos" | "equipamentos">("clientes")
+  const router = useRouter()
   const { data: session } = useSession()
-  const isSuper = session?.user?.role === "SUPER"
   const role = session?.user?.role ?? ""
-  const clienteId = (session?.user as any)?.clienteId
+  const ownedClienteIds = session?.user?.ownedClienteIds ?? []
+  const isSuper = role === "SUPER"
+  const canManageClientes = isSuper || (role === "ADMIN" && ownedClienteIds.length > 0)
+  const clienteId = (session?.user as any)?.clienteId as number | undefined
   const [clienteNome, setClienteNome] = useState("")
 
   useEffect(() => {
@@ -409,11 +424,15 @@ export default function AdminPage() {
     }
   }, [isSuper, role, clienteId])
 
-  if (!isSuper && role !== "ADMIN" && role !== "USER" && role !== "VIEWER") {
+  useEffect(() => {
+    if (session && !isSuper && role !== "ADMIN") router.push("/dashboard")
+  }, [session, isSuper, role, router])
+
+  if (!session || (!isSuper && role !== "ADMIN")) {
     return null
   }
 
-  if (!isSuper) {
+  if (!canManageClientes) {
     return (
       <div className="space-y-6">
         <div>
@@ -425,19 +444,34 @@ export default function AdminPage() {
     )
   }
 
+  const abas = isSuper
+    ? [
+        { key: "clientes" as const, label: "Clientes" },
+        { key: "usuarios" as const, label: "Todos Usuários" },
+        { key: "tipos" as const, label: "Tipos de Sensor" },
+        { key: "equipamentos" as const, label: "Tipos de Equipamento" },
+      ]
+    : [{ key: "clientes" as const, label: "Meus Clientes" }]
+
   return (
     <div className="space-y-6">
-      <div><h1 className="text-2xl font-bold">Administração</h1><p className="text-sm text-[var(--text-secondary)]">Configurações do sistema</p></div>
+      <div>
+        <h1 className="text-2xl font-bold">Administração</h1>
+        <p className="text-sm text-[var(--text-secondary)]">
+          {isSuper ? "Configurações do sistema" : "Meus clientes e usuários"}
+        </p>
+      </div>
       <div className="flex gap-2 border-b border-[var(--border)] pb-2">
-        <TabButton active={tab === "clientes"} onClick={() => setTab("clientes")}>Clientes</TabButton>
-        <TabButton active={tab === "usuarios"} onClick={() => setTab("usuarios")}>Todos Usuários</TabButton>
-        <TabButton active={tab === "tipos"} onClick={() => setTab("tipos")}>Tipos de Sensor</TabButton>
-        <TabButton active={tab === "equipamentos"} onClick={() => setTab("equipamentos")}>Tipos de Equipamento</TabButton>
+        {abas.map((aba) => (
+          <TabButton key={aba.key} active={tab === aba.key} onClick={() => setTab(aba.key)}>
+            {aba.label}
+          </TabButton>
+        ))}
       </div>
       {tab === "clientes" && <ClientesTab />}
-      {tab === "usuarios" && <UsuariosGlobalTab />}
-      {tab === "tipos" && <TiposSensorTab />}
-      {tab === "equipamentos" && <TiposEquipamentoTab />}
+      {isSuper && tab === "usuarios" && <UsuariosGlobalTab />}
+      {isSuper && tab === "tipos" && <TiposSensorTab />}
+      {isSuper && tab === "equipamentos" && <TiposEquipamentoTab />}
     </div>
   )
 }

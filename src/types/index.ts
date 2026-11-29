@@ -1,4 +1,4 @@
-export type Role = "ADMIN" | "USER" | "VIEWER"
+export type Role = "SUPER" | "ADMIN" | "USER" | "VIEWER"
 
 export interface NavItem {
   titulo: string
