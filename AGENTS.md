@@ -447,6 +447,17 @@ sudo systemctl enable --now vision-central
 - Documentação: `.agent/docs/infraestrutura-local.md`,
   `mqtt-cliente-web.md`, `cloudflare-tunnel.md`, `runbook-infraestrutura.md`.
 
+## Fluxo Git → Vercel (29/11/2026)
+
+- **Repositório principal: `devgeofissura/geofissura` (fork)** — é nele que
+  commitamos e fazemos push (`origin`, branch `main`); a Vercel deploia daqui.
+- `devtiagoabreu/geofissura` é apenas a origem histórica/referência. Em
+  29/11/2026 fork e original estavam idênticos em `b1e46ab` (28/08); a partir
+  do primeiro push o fork fica à frente — isso é normal, sem "Sync fork".
+- Regra: nunca commitar segredos; nunca pushar no `devtiagoabreu` no fluxo
+  normal; nunca `--force` na `main`. Ver
+  `.agent/docs/workflow-git-vercel.md`.
+
 ## Comandos úteis
 
 ```bash

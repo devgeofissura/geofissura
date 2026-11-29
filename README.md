@@ -42,8 +42,8 @@ Dispositivos IoT instalados **in loco** nas edificações do cliente. Pagamento 
 ## Começando
 
 ```bash
-# clonar
-git clone https://github.com/devtiagoabreu/geofissura.git
+# clonar (fork principal — a Vercel deploia daqui)
+git clone https://github.com/devgeofissura/geofissura.git
 cd geofissura
 
 # instalar
@@ -112,6 +112,7 @@ está em `.agent/docs/`:
 - [IP público](.agent/docs/rede-ip-publico.md)
 - [Runbook](.agent/docs/runbook-infraestrutura.md)
 - [Registro da sessão (nov/2026)](.agent/docs/sessao-infraestrutura-2026-11.md)
+- [Fluxo Git → Vercel](.agent/docs/workflow-git-vercel.md)
 
 ## Licença
 

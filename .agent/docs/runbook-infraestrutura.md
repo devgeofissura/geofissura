@@ -128,7 +128,8 @@ A URL muda a cada execução — comunicar a nova URL após reiniciar.
 ### Túnel nomeado
 
 O domínio é `geofissura.com.br` e o site já está na Vercel: **não alterar**
-`@`/`www`. O túnel usa `mqtt.geofissura.com.br` via **Partial Setup**.
+`@`/`www`. O túnel usa `mqtt.geofissura.com.br` via **Full Setup (Free)** e
+túnel nomeado `geofissura-local`.
 
 Ver [cloudflare-tunnel.md](./cloudflare-tunnel.md).
 
@@ -178,8 +179,25 @@ Se der `TIMEOUT`, rodar `node debug-mqtt.js` e verificar `RECV connack`.
 
 ---
 
+## 10. Publicar no fork (Vercel)
+
+O repositório principal é `devgeofissura/geofissura` (`origin`). O deploy
+acontece automaticamente após o push na `main` do fork.
+
+```powershell
+Set-Location 'E:\dev\geofissura'
+git status --short
+git push origin main
+```
+
+Não usar `devtiagoabreu/geofissura` no fluxo normal, nem "Sync fork", nem
+`--force`. Ver [workflow-git-vercel.md](./workflow-git-vercel.md).
+
+---
+
 ## Referências
 
+- [Fluxo Git → Vercel](./workflow-git-vercel.md)
 - [Infraestrutura local](./infraestrutura-local.md)
 - [Cliente MQTT web](./mqtt-cliente-web.md)
 - [Cloudflare Tunnel](./cloudflare-tunnel.md)

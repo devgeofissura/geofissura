@@ -31,7 +31,7 @@ node scripts/migrate.js
 # Build
 pnpm build
 
-# Deploy automático via Git push na branch main
+# Deploy automático: `git push origin main` no fork devgeofissura/geofissura
 ```
 
 ---
@@ -194,11 +194,15 @@ Vercel (Edge/Serverless)
 
 | Etapa | Ferramenta |
 |-------|-----------|
-| Repository | GitHub |
-| Deploy | Vercel (auto-deploy na branch main) |
+| Repository | GitHub (`devgeofissura/geofissura`, fork principal) |
+| Deploy | Vercel (auto-deploy na branch `main` do fork) |
 | Lint | ESLint (next/core-web-vitals) |
 | TypeScript | Verificação automática no build |
 | Tests | Playwright (devDependency, sem testes escritos) |
+
+> O push é feito sempre em `origin` (`devgeofissura/geofissura`). O repo
+> `devtiagoabreu/geofissura` é apenas referência histórica — ver
+> [Fluxo Git → Vercel](./workflow-git-vercel.md).
 
 ### Pipeline Recomendado
 
