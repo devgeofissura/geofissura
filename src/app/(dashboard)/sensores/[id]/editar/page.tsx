@@ -22,12 +22,17 @@ export default function EditarSensorPage({ params }: { params: { id: string } })
     fabricante: "",
     valorMensal: "",
     uuid: "",
+    mqttAtivo: false,
+    mqttTopico: "",
+    mqttCampo: "pressao",
+    mqttUnidade: "",
   })
 
   useEffect(() => {
     fetch(`/api/sensores/${params.id}`)
       .then((r) => { if (!r.ok) throw new Error(); return r.json() })
       .then((sensor) => {
+        const mqtt = sensor.dados?.mqtt ?? {}
         setForm({
           tipoSensor: sensor.tipoSensor ?? "",
           nome: sensor.nome ?? "",
@@ -37,6 +42,10 @@ export default function EditarSensorPage({ params }: { params: { id: string } })
           fabricante: sensor.fabricante ?? "",
           uuid: sensor.uuid ?? "",
           valorMensal: sensor.valorMensal ?? "0",
+          mqttAtivo: mqtt.ativo === true,
+          mqttTopico: mqtt.topico ?? "",
+          mqttCampo: mqtt.campo ?? "pressao",
+          mqttUnidade: mqtt.unidade ?? sensor.unidade ?? "",
         })
         setLoadingData(false)
       })
@@ -50,7 +59,7 @@ export default function EditarSensorPage({ params }: { params: { id: string } })
       .catch(() => {})
   }, [params.id, router])
 
-  function set(field: string, value: string) {
+  function set(field: string, value: string | boolean) {
     setForm((prev) => ({ ...prev, [field]: value }))
   }
 
@@ -62,7 +71,17 @@ export default function EditarSensorPage({ params }: { params: { id: string } })
       const res = await fetch(`/api/sensores/${params.id}`, {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(form),
+        body: JSON.stringify({
+          ...form,
+          dados: {
+            mqtt: {
+              ativo: form.mqttAtivo,
+              topico: form.mqttTopico.trim(),
+              campo: form.mqttCampo,
+              unidade: form.mqttUnidade.trim(),
+            },
+          },
+        }),
       })
 
       if (!res.ok) throw new Error(await res.text())
@@ -114,7 +133,7 @@ export default function EditarSensorPage({ params }: { params: { id: string } })
           <Input id="descricao" value={form.descricao} onChange={(e) => set("descricao", e.target.value)} />
         </div>
         <div className="space-y-2">
-          <Label htmlFor="uuid">UUID do ESP32</Label>
+          <Label htmlFor="uuid">UUID do sensor (ESP32)</Label>
           <Input id="uuid" value={form.uuid} onChange={(e) => set("uuid", e.target.value)} placeholder="GF-000001" />
         </div>
         <div className="grid grid-cols-2 gap-4">
@@ -133,6 +152,54 @@ export default function EditarSensorPage({ params }: { params: { id: string } })
           <div className="space-y-2">
             <Label htmlFor="valorMensal">Valor mensal (R$)</Label>
             <Input id="valorMensal" type="number" step="0.01" min="0" value={form.valorMensal} onChange={(e) => set("valorMensal", e.target.value)} />
+          </div>
+        </div>
+        <div className="space-y-4 rounded-xl border border-[var(--border)] p-4">
+          <div className="flex items-center gap-2">
+            <input
+              id="mqttAtivo"
+              type="checkbox"
+              checked={form.mqttAtivo}
+              onChange={(e) => set("mqttAtivo", e.target.checked)}
+              className="h-4 w-4 accent-[var(--brand)]"
+            />
+            <Label htmlFor="mqttAtivo">Publicar leituras via MQTT</Label>
+          </div>
+          <div className="space-y-2">
+            <Label htmlFor="mqttTopico">Tópico MQTT</Label>
+            <Input
+              id="mqttTopico"
+              value={form.mqttTopico}
+              onChange={(e) => set("mqttTopico", e.target.value)}
+              placeholder="geofissura/area-reversa/sensors/00000000-0000-4000-8000-000000000000"
+            />
+            <p className="text-xs text-[var(--text-secondary)]">
+              Formato: geofissura/&lt;slug-do-cliente&gt;/sensors/&lt;uuid-do-sensor&gt;
+            </p>
+          </div>
+          <div className="grid grid-cols-2 gap-4">
+            <div className="space-y-2">
+              <Label htmlFor="mqttCampo">Campo enviado pelo ESP32</Label>
+              <select
+                id="mqttCampo"
+                value={form.mqttCampo}
+                onChange={(e) => set("mqttCampo", e.target.value)}
+                className="flex h-9 w-full rounded-md border border-input bg-[var(--bg-primary)] text-[var(--text-primary)] px-3 py-1 text-sm shadow-sm transition-colors"
+              >
+                <option value="pressao">Pressão</option>
+                <option value="temperatura">Temperatura</option>
+                <option value="umidade">Umidade</option>
+              </select>
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="mqttUnidade">Unidade no payload</Label>
+              <Input
+                id="mqttUnidade"
+                value={form.mqttUnidade}
+                onChange={(e) => set("mqttUnidade", e.target.value)}
+                placeholder="mm, °C, %..."
+              />
+            </div>
           </div>
         </div>
         <div className="flex gap-2">

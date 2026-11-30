@@ -48,16 +48,40 @@ export async function GET() {
 
 export async function POST(req: NextRequest) {
   try {
-    const { session, clienteId, isSuper } = await getSession()
+    const { session, clienteId, isSuper, role } = await getSession()
     if (!session) {
       return NextResponse.json({ error: "Não autorizado" }, { status: 401 })
     }
+    if (role !== "SUPER" && role !== "ADMIN") {
+      return NextResponse.json({ error: "Sem permissão para criar" }, { status: 403 })
+    }
 
     const body = await req.json()
+    if (!body || typeof body !== "object" || Array.isArray(body)) {
+      return NextResponse.json({ error: "Payload inválido" }, { status: 400 })
+    }
+
+    const campos = [
+      "tipoSensor",
+      "nome",
+      "descricao",
+      "modelo",
+      "unidade",
+      "fabricante",
+      "valorMensal",
+      "uuid",
+      "edificacaoId",
+      "ativo",
+      "dados",
+    ] as const
+
+    const valores: Record<string, unknown> = {}
+    for (const campo of campos) {
+      if (campo in body) valores[campo] = body[campo]
+    }
     const targetClienteId = isSuper && body.clienteId ? Number(body.clienteId) : clienteId!
-    const { clienteId: _, ...rest } = body
     const [novo] = await db.insert(sensores)
-      .values({ ...rest, clienteId: targetClienteId })
+      .values({ ...valores, clienteId: targetClienteId } as any)
       .returning()
 
     return NextResponse.json(novo, { status: 201 })

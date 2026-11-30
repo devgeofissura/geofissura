@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react"
 import { useRouter } from "next/navigation"
 import { Button } from "@/components/ui/button"
-import { Pencil, Cpu, Building2, User, Calendar, Ruler, Hash, Package, Factory, DollarSign, AlertTriangle, Trash2, Loader2, Fingerprint } from "lucide-react"
+import { Pencil, Cpu, Building2, User, Calendar, Ruler, Hash, Package, Factory, DollarSign, AlertTriangle, Trash2, Loader2, Fingerprint, Radio } from "lucide-react"
 import { SensorReadingsChart } from "./sensor-chart"
 import { toast } from "sonner"
 import { useSession } from "next-auth/react"
@@ -186,6 +186,41 @@ export default function SensorDetalhePage({ params }: { params: { id: string } }
                 <span className="text-sm text-[var(--text-secondary)]">{String(valor)}</span>
               </div>
             ))}
+          </div>
+        </div>
+      )}
+
+      {sensor.dados?.mqtt && (
+        <div className="rounded-xl border border-[var(--border)] bg-[var(--bg-primary)] shadow-sm">
+          <div className="flex items-center gap-2 border-b border-[var(--border)] p-4">
+            <Radio className="h-4 w-4 text-[var(--brand)]" />
+            <h2 className="text-sm font-medium text-[var(--text-secondary)]">Configuração MQTT</h2>
+          </div>
+          <div className="divide-y divide-[var(--border)]">
+            <div className="flex items-center justify-between p-4">
+              <span className="text-sm font-medium">Status</span>
+              <span className={`text-sm ${sensor.dados.mqtt.ativo ? "text-emerald-600" : "text-amber-600"}`}>
+                {sensor.dados.mqtt.ativo ? "Ativo" : "Desativado"}
+              </span>
+            </div>
+            <div className="flex items-center justify-between gap-4 p-4">
+              <span className="text-sm font-medium">Tópico</span>
+              <span className="max-w-[70%] truncate text-right text-sm text-[var(--text-secondary)]">
+                {sensor.dados.mqtt.topico || "-"}
+              </span>
+            </div>
+            <div className="flex items-center justify-between p-4">
+              <span className="text-sm font-medium">Campo</span>
+              <span className="text-sm text-[var(--text-secondary)]">
+                {sensor.dados.mqtt.campo || "-"}
+              </span>
+            </div>
+            <div className="flex items-center justify-between p-4">
+              <span className="text-sm font-medium">Unidade</span>
+              <span className="text-sm text-[var(--text-secondary)]">
+                {sensor.dados.mqtt.unidade || "-"}
+              </span>
+            </div>
           </div>
         </div>
       )}

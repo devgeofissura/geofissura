@@ -5,6 +5,24 @@ import { getSession } from "@/lib/cliente"
 import { eq, and } from "drizzle-orm"
 import { apiError } from "@/lib/api-error"
 
+const CAMPOS_PERMITIDOS = [
+  "tipoSensor",
+  "nome",
+  "descricao",
+  "modelo",
+  "unidade",
+  "fabricante",
+  "valorMensal",
+  "uuid",
+  "edificacaoId",
+  "ativo",
+  "dados",
+] as const
+
+function ehObjeto(valor: unknown): valor is Record<string, unknown> {
+  return typeof valor === "object" && valor !== null && !Array.isArray(valor)
+}
+
 export async function GET(req: NextRequest, { params }: { params: { id: string } }) {
   try {
     const { session, clienteId, isSuper } = await getSession()
@@ -30,16 +48,41 @@ export async function GET(req: NextRequest, { params }: { params: { id: string }
 
 export async function PUT(req: NextRequest, { params }: { params: { id: string } }) {
   try {
-    const { session, clienteId, isSuper } = await getSession()
+    const { session, clienteId, isSuper, role } = await getSession()
     if (!session) {
       return NextResponse.json({ error: "Não autorizado" }, { status: 401 })
     }
+    if (role !== "SUPER" && role !== "ADMIN") {
+      return NextResponse.json({ error: "Sem permissão para editar" }, { status: 403 })
+    }
 
     const body = await req.json()
+    if (!ehObjeto(body)) {
+      return NextResponse.json({ error: "Payload inválido" }, { status: 400 })
+    }
+
     const updConditions = [eq(sensores.id, Number(params.id))]
     if (!isSuper) updConditions.push(eq(sensores.clienteId, clienteId!))
+
+    const atual = await db.query.sensores.findFirst({
+      where: and(...updConditions),
+    })
+    if (!atual) {
+      return NextResponse.json({ error: "Não encontrado" }, { status: 404 })
+    }
+
+    const patch: Record<string, unknown> = {}
+    for (const campo of CAMPOS_PERMITIDOS) {
+      if (campo in body) patch[campo] = body[campo]
+    }
+    if ("dados" in body) {
+      const dadosAtuais = ehObjeto(atual.dados) ? atual.dados : {}
+      const dadosEnviados = ehObjeto(body.dados) ? body.dados : {}
+      patch.dados = { ...dadosAtuais, ...dadosEnviados }
+    }
+
     const [atualizado] = await db.update(sensores)
-      .set(body)
+      .set(patch as any)
       .where(and(...updConditions))
       .returning()
 

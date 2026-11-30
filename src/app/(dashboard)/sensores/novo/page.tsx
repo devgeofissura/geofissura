@@ -38,6 +38,15 @@ export default function NovoSensorPage() {
           unidade: form.get("unidade") || null,
           fabricante: form.get("fabricante") || null,
           valorMensal: form.get("valorMensal") || "0",
+          uuid: form.get("uuid") || null,
+          dados: {
+            mqtt: {
+              ativo: form.get("mqttAtivo") === "on",
+              topico: String(form.get("mqttTopico") || "").trim(),
+              campo: String(form.get("mqttCampo") || "pressao"),
+              unidade: String(form.get("mqttUnidade") || "").trim(),
+            },
+          },
         }),
       })
 
@@ -87,6 +96,10 @@ export default function NovoSensorPage() {
           <Label htmlFor="descricao">Descrição</Label>
           <Input id="descricao" name="descricao" placeholder="Descrição opcional" />
         </div>
+        <div className="space-y-2">
+          <Label htmlFor="uuid">UUID do sensor (ESP32)</Label>
+          <Input id="uuid" name="uuid" placeholder="GF-000001" />
+        </div>
         <div className="grid grid-cols-2 gap-4">
           <div className="space-y-2">
             <Label htmlFor="modelo">Modelo</Label>
@@ -103,6 +116,47 @@ export default function NovoSensorPage() {
           <div className="space-y-2">
             <Label htmlFor="valorMensal">Valor mensal (R$)</Label>
             <Input id="valorMensal" name="valorMensal" type="number" step="0.01" min="0" placeholder="0,00" />
+          </div>
+        </div>
+        <div className="space-y-4 rounded-xl border border-[var(--border)] p-4">
+          <div className="flex items-center gap-2">
+            <input
+              id="mqttAtivo"
+              name="mqttAtivo"
+              type="checkbox"
+              className="h-4 w-4 accent-[var(--brand)]"
+            />
+            <Label htmlFor="mqttAtivo">Publicar leituras via MQTT</Label>
+          </div>
+          <div className="space-y-2">
+            <Label htmlFor="mqttTopico">Tópico MQTT</Label>
+            <Input
+              id="mqttTopico"
+              name="mqttTopico"
+              placeholder="geofissura/area-reversa/sensors/00000000-0000-4000-8000-000000000000"
+            />
+            <p className="text-xs text-[var(--text-secondary)]">
+              Formato: geofissura/&lt;slug-do-cliente&gt;/sensors/&lt;uuid-do-sensor&gt;
+            </p>
+          </div>
+          <div className="grid grid-cols-2 gap-4">
+            <div className="space-y-2">
+              <Label htmlFor="mqttCampo">Campo enviado pelo ESP32</Label>
+              <select
+                id="mqttCampo"
+                name="mqttCampo"
+                defaultValue="pressao"
+                className="flex h-9 w-full rounded-md border border-input bg-[var(--bg-primary)] text-[var(--text-primary)] px-3 py-1 text-sm shadow-sm transition-colors"
+              >
+                <option value="pressao">Pressão</option>
+                <option value="temperatura">Temperatura</option>
+                <option value="umidade">Umidade</option>
+              </select>
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="mqttUnidade">Unidade no payload</Label>
+              <Input id="mqttUnidade" name="mqttUnidade" placeholder="mm, °C, %..." />
+            </div>
           </div>
         </div>
         <div className="flex gap-2">
