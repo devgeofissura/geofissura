@@ -22,16 +22,19 @@ A solução é uma página HTML com MQTT.js e um proxy WebSocket no mesmo servid
 ## Arquitetura
 
 ```
-Browser (qualquer máquina)
-   |  HTTP GET /            -> página
-   |  WSS /mqtt             -> CONNECT/PUBLISH/SUBSCRIBE (MQTT sobre WS)
-   v
-Node server.js  (127.0.0.1:8080)
-   |  proxy /mqtt
-   v
-Mosquitto  (127.0.0.1:9001, protocol websockets)
-   |
-   v  topics MQTT
+Browser (pessoas)            ESP32 / writer (dispositivos)
+   |  WSS /mqtt                 |  WSS /device/mqtt
+   v                            v
+Cloudflare Access (PIN)     Cloudflare Access (service token)
+   \                            /
+    \                          /
+     v                        v
+     Node server.js (127.0.0.1:8080)
+     |  proxy /mqtt e /device/mqtt
+     v
+     Mosquitto (127.0.0.1:9001, protocol websockets)
+     |
+     +-- sensor-writer.js -> Neon
 ```
 
 O proxy é necessário porque, ao abrir a página pelo túnel, `127.0.0.1` no
@@ -45,10 +48,12 @@ detecta que veio de outro host e troca automaticamente os campos para
 
 | Arquivo | Função |
 |---------|--------|
-| `E:\dev\mqtt-web\server.js` | Servidor HTTP estático + proxy WebSocket `/mqtt` |
+| `E:\dev\mqtt-web\server.js` | Servidor HTTP estático + proxy WebSocket `/mqtt` e `/device/mqtt` |
 | `E:\dev\mqtt-web\public\index.html` | UI: conexão, inscrição, publicação, log de mensagens |
 | `E:\dev\mqtt-web\public\mqtt.min.js` | MQTT.js bundled localmente (sem CDN) |
-| `E:\dev\mqtt-web\start.ps1` | Inicialização via tarefa agendada |
+| `E:\dev\mqtt-web\sensor-writer.js` | Assina `geofissura/+/sensors/+` e grava em `leituras` no Neon |
+| `E:\dev\mqtt-web\start-sensor-writer.ps1` | Inicialização do writer via tarefa agendada |
+| `E:\dev\mqtt-web\start.ps1` | Inicialização do servidor via tarefa agendada |
 | `E:\dev\mqtt-web\test-tunnel.js` | Teste ponta a ponta (CONNECT + pub/sub) |
 | `E:\dev\mqtt-web\probe-ws.js` | Teste de handshake WebSocket |
 | `E:\dev\mqtt-web\debug-mqtt.js` | Diagnóstico com log de packets MQTT |
@@ -111,6 +116,30 @@ Nenhuma configuração manual é necessária no browser remoto.
 - `retain`: o broker guarda o último valor do tópico para novos inscritos.
 - `allow_anonymous false`: usuário e senha são obrigatórios no broker.
 - Tópicos com `/` hierárquico; evite `/` no início ou no fim.
+
+---
+
+## Sensores MSA: duas horas por leitura
+
+O firmware publica em `geofissura/<slug>/sensors/<uuid>` com `valor`,
+`unidade`, `evento_id` e `metadata`. O writer resolve o `uuid` no banco e
+obtém `sensor_id` + `cliente_id`, validando o slug do tópico — o ESP32 nunca
+envia `cliente_id`.
+
+Cada leitura guarda **duas horas independentes**:
+
+| Campo | Origem | Fuso |
+|---|---|---|
+| `metadata.hora_dispositivo` | NTP no ESP32 (`TimeService`) | `America/Sao_Paulo`, UTC−3 fixo |
+| `metadata.hora_dispositivo_utc` | mesma instantânea do dispositivo | UTC (`Z`) |
+| `metadata.epoch_ms` | epoch Unix em ms do dispositivo | UTC |
+| `leituras.lida_em` | `now()` do Neon no INSERT | UTC |
+
+O `evento_id` é a chave de dedupe (índice único parcial em
+`leituras`); repetir a mensagem não duplica a linha. O campo `datahora` não
+é enviado pelo dispositivo — a hora de ingestão é sempre a do banco.
+
+Detalhes do payload, dedupe e configuração: [mqtt-sensores-writer.md](./mqtt-sensores-writer.md).
 
 ---
 
