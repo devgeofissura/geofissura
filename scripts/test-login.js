@@ -1,10 +1,23 @@
 const https = require("https")
+const { lerEnv } = require("./lib/env")
+
+/**
+ * Teste de login contra o ambiente publicado.
+ *
+ * Credenciais vem de TEST_LOGIN_EMAIL / TEST_LOGIN_PASSWORD (ambiente ou .env)
+ * e nunca ficam no codigo. Base opcional: TEST_LOGIN_BASE_URL.
+ */
+const BASE_URL = (lerEnv("TEST_LOGIN_BASE_URL") || "https://geofissura.com.br").replace(
+  /\/$/,
+  ""
+)
+const HOSTNAME = BASE_URL.replace(/^https?:\/\//, "")
 
 function post(url, data, cookie) {
   return new Promise((resolve) => {
     const body = JSON.stringify(data)
     const opts = {
-      method: "POST", hostname: "geofissura.vercel.app", path: url,
+      method: "POST", hostname: HOSTNAME, path: url,
       headers: {
         "Content-Type": "application/json",
         "Content-Length": Buffer.byteLength(body),
@@ -23,8 +36,17 @@ function post(url, data, cookie) {
 }
 
 async function main() {
+  const email = lerEnv("TEST_LOGIN_EMAIL")
+  const password = lerEnv("TEST_LOGIN_PASSWORD")
+  if (!email || !password) {
+    console.error(
+      "Defina TEST_LOGIN_EMAIL e TEST_LOGIN_PASSWORD (ambiente ou .env) para rodar este teste."
+    )
+    process.exit(1)
+  }
+
   const csrfRes = await new Promise((resolve) => {
-    https.get("https://geofissura.vercel.app/api/auth/csrf", (res) => {
+    https.get(`${BASE_URL}/api/auth/csrf`, (res) => {
       let b = ""
       res.on("data", c => b += c)
       res.on("end", () => {
@@ -35,8 +57,8 @@ async function main() {
   })
 
   const login = await post("/api/auth/callback/credentials", {
-    email: "devtiagoabreu@gmail.com",
-    password: "Estoicismo&70x7",
+    email,
+    password,
     csrfToken: csrfRes.token,
   }, csrfRes.cookie)
 
