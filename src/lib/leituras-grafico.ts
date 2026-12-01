@@ -1,5 +1,6 @@
 import { sql } from "drizzle-orm"
 import { db } from "@/lib/db"
+import { interpretarDataUtc } from "@/lib/data-utc"
 import { BLOCOS_POR_JANELA } from "@/lib/intervalos-grafico"
 
 export type PontoGrafico = {
@@ -22,27 +23,6 @@ type LinhaAgregada = {
   lida_em: string | Date | null
   bucket_em: string | Date | null
   topico_mqtt: string | null
-}
-
-function paraData(valor: string | Date | null): Date | null {
-  if (!valor) return null
-  if (valor instanceof Date) return valor
-  // `lida_em` e "timestamp without time zone" gravado em UTC. O driver devolve
-  // string ("2026-12-01 21:52:00") e o Date nativo interpretaria como hora
-  // local do servidor; normalizamos para ISO com fuso explicito (UTC).
-  const normalizado = valor.includes("T") ? valor : valor.replace(" ", "T")
-  let comFuso = normalizado
-  if (/(?:[zZ]|[+-]\d{2}:\d{2})$/.test(comFuso)) {
-    // ja tem fuso completo (+00:00 / -03:00 / Z)
-  } else if (/[+-]\d{4}$/.test(comFuso)) {
-    comFuso = comFuso.replace(/([+-]\d{2})(\d{2})$/, "$1:$2")
-  } else if (/[+-]\d{2}$/.test(comFuso)) {
-    comFuso = `${comFuso}:00`
-  } else {
-    comFuso = `${comFuso}Z`
-  }
-  const data = new Date(comFuso)
-  return Number.isNaN(data.getTime()) ? null : data
 }
 
 /** Fuso usado para alinhar os blocos (mesmo fuso exibido na interface). */
@@ -122,8 +102,8 @@ export async function buscarPontosGrafico(opts: {
     sensorId: Number(linha.sensor_id),
     valor: linha.valor,
     unidade: linha.unidade,
-    lidaEm: paraData(linha.bucket_em),
-    lidaRealEm: paraData(linha.lida_em),
+    lidaEm: interpretarDataUtc(linha.bucket_em),
+    lidaRealEm: interpretarDataUtc(linha.lida_em),
     topicoMqtt: linha.topico_mqtt,
   }))
 }
