@@ -8,6 +8,9 @@ import { eq, and, inArray, sql } from "drizzle-orm"
 import { DashboardCards } from "@/components/dashboard-cards"
 import { ReadingsChart } from "./chart"
 
+// Quantidade de leituras trazidas para o grafico (historico) e para a lista.
+const LIMITE_LEITURAS = 200
+
 export default async function DashboardPage({
   searchParams,
 }: {
@@ -49,7 +52,7 @@ export default async function DashboardPage({
   ])
 
   const [ultimasLeiturasRaw, listaEdificacoes, listaSensores] = await Promise.all([
-    db.select().from(leituras).where(and(...onlyCliente(leituras))).orderBy(sql`lida_em DESC`).limit(50),
+    db.select().from(leituras).where(and(...onlyCliente(leituras))).orderBy(sql`lida_em DESC`).limit(LIMITE_LEITURAS),
     db.select({ id: edificacoes.id, nome: edificacoes.nome }).from(edificacoes).where(and(...clienteFilter(edificacoes))),
     db.select({
       id: sensores.id,
@@ -71,7 +74,7 @@ export default async function DashboardPage({
         .from(leituras)
         .where(and(...onlyCliente(leituras), inArray(leituras.sensorId, sensorIdsDoPredio)))
         .orderBy(sql`lida_em DESC`)
-        .limit(50)
+        .limit(LIMITE_LEITURAS)
     } else {
       ultimasLeituras = []
     }

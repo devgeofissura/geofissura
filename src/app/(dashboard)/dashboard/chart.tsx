@@ -209,7 +209,7 @@ export function ReadingsChart({
               Leituras ao Longo do Tempo
             </h2>
             <p className="mt-1 text-xs text-[var(--text-secondary)]">
-              Mostrando {sensorIdsVisiveis.length} sensor(es)
+              Mostrando {sensorIdsVisiveis.length} sensor(es) · {chartData.length} leitura(s)
               {tipoSensor ? ` · tipo: ${tipoSensor}` : ""}
             </p>
           </div>
