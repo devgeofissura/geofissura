@@ -6,6 +6,7 @@ import {
   LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Legend,
 } from "recharts"
 import { Modal } from "@/components/ui/modal"
+import { calcularDominioY, converterValor } from "./chart-domain"
 
 interface Leitura {
   id: number
@@ -122,10 +123,47 @@ export function ReadingsChart({
         agrupadas[chave] = { time: chave }
         for (const sid of sensorIdsVisiveis) agrupadas[chave][`v${sid}`] = null
       }
-      agrupadas[chave][`v${d.sensorId}`] = Number(d.valor)
+      agrupadas[chave][`v${d.sensorId}`] = converterValor(d.valor)
     }
     return Object.values(agrupadas)
   }, [dados, sensorIdsVisiveis])
+
+  const tiposVisiveis = useMemo(() => {
+    const tipos = new Set<string>()
+    for (const id of sensorIdsVisiveis) {
+      const tipo = sensoresPorId.get(id)?.tipoSensor
+      if (tipo) tipos.add(tipo)
+    }
+    return Array.from(tipos)
+  }, [sensorIdsVisiveis, sensoresPorId])
+
+  const unidadesVisiveis = useMemo(() => {
+    const unidades = new Set<string>()
+    for (const id of sensorIdsVisiveis) {
+      const unidade = sensoresPorId.get(id)?.unidade
+      if (unidade) unidades.add(unidade)
+    }
+    return Array.from(unidades)
+  }, [sensorIdsVisiveis, sensoresPorId])
+
+  const tipoEfetivo = tipoSensor ?? (tiposVisiveis.length === 1 ? tiposVisiveis[0] : null)
+  const unidadeEfetiva = unidadesVisiveis.length === 1 ? unidadesVisiveis[0] : null
+
+  const valoresGrafico = useMemo(() => {
+    const valores: number[] = []
+    for (const linha of chartData) {
+      for (const sid of sensorIdsVisiveis) {
+        const valor = linha[`v${sid}`]
+        if (typeof valor === "number" && Number.isFinite(valor)) valores.push(valor)
+      }
+    }
+    return valores
+  }, [chartData, sensorIdsVisiveis])
+
+  const dominioY = useMemo(
+    () => calcularDominioY(valoresGrafico, tipoEfetivo, unidadeEfetiva),
+    [valoresGrafico, tipoEfetivo, unidadeEfetiva]
+  )
 
   const modalChartData = useMemo(() => {
     if (!modalSensorId) return []
@@ -143,10 +181,24 @@ export function ReadingsChart({
             minute: "2-digit",
           })
         : ""
-      if (!agrupadas[chave]) agrupadas[chave] = { time: chave, valor: Number(d.valor) }
+      const valor = converterValor(d.valor)
+      if (!agrupadas[chave]) agrupadas[chave] = { time: chave, valor }
     }
     return Object.values(agrupadas)
   }, [modalSensorId, dados])
+
+  const valoresModal = useMemo(
+    () =>
+      modalChartData
+        .map((linha) => linha.valor)
+        .filter((valor): valor is number => typeof valor === "number" && Number.isFinite(valor)),
+    [modalChartData]
+  )
+
+  const dominioModal = useMemo(
+    () => calcularDominioY(valoresModal, sensorModal?.tipoSensor ?? null, sensorModal?.unidade ?? null),
+    [valoresModal, sensorModal]
+  )
 
   return (
     <>
@@ -215,7 +267,11 @@ export function ReadingsChart({
             <LineChart data={chartData} margin={{ top: 5, right: 10, left: -20, bottom: 5 }}>
               <CartesianGrid strokeDasharray="3 3" stroke="#d1d5db" />
               <XAxis dataKey="time" tick={{ fontSize: 10, fill: "#6b7280" }} stroke="#d1d5db" />
-              <YAxis tick={{ fontSize: 12, fill: "#6b7280" }} stroke="#d1d5db" />
+              <YAxis
+                tick={{ fontSize: 12, fill: "#6b7280" }}
+                stroke="#d1d5db"
+                domain={dominioY ?? undefined}
+              />
               <Tooltip
                 contentStyle={{
                   background: "#fff",
@@ -295,7 +351,11 @@ export function ReadingsChart({
                 <LineChart data={modalChartData} margin={{ top: 5, right: 10, left: -20, bottom: 5 }}>
                   <CartesianGrid strokeDasharray="3 3" stroke="#d1d5db" />
                   <XAxis dataKey="time" tick={{ fontSize: 10, fill: "#6b7280" }} stroke="#d1d5db" />
-                  <YAxis tick={{ fontSize: 12, fill: "#6b7280" }} stroke="#d1d5db" />
+                  <YAxis
+                    tick={{ fontSize: 12, fill: "#6b7280" }}
+                    stroke="#d1d5db"
+                    domain={dominioModal ?? undefined}
+                  />
                   <Tooltip
                     contentStyle={{
                       background: "#fff",
