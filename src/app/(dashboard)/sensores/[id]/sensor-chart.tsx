@@ -29,6 +29,7 @@ export function SensorReadingsChart({ data }: Props) {
             month: "2-digit",
             hour: "2-digit",
             minute: "2-digit",
+            timeZone: "America/Sao_Paulo",
           })
         : "",
       valor: Number(d.valor),

@@ -244,7 +244,16 @@ export default function SensorDetalhePage({ params }: { params: { id: string } }
                 </div>
                 <div className="text-right">
                   <p className="text-xs text-[var(--text-secondary)]">
-                    {leitura.lidaEm ? new Date(leitura.lidaEm).toLocaleString("pt-BR") : ""}
+                    {leitura.lidaEm
+                      ? new Date(leitura.lidaEm).toLocaleString("pt-BR", {
+                          day: "2-digit",
+                          month: "2-digit",
+                          year: "2-digit",
+                          hour: "2-digit",
+                          minute: "2-digit",
+                          timeZone: "America/Sao_Paulo",
+                        })
+                      : ""}
                   </p>
                   {leitura.topicoMqtt && (
                     <p className="text-xs text-[var(--text-secondary)] truncate max-w-[200px]">

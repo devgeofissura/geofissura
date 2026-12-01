@@ -5,8 +5,11 @@ import { sensores } from "@/lib/db/schema/sensores"
 import { edificacoes } from "@/lib/db/schema/edificacoes"
 import { clientes } from "@/lib/db/schema/clientes"
 import { getSession } from "@/lib/cliente"
-import { eq, and } from "drizzle-orm"
+import { eq, and, desc } from "drizzle-orm"
 import { apiError } from "@/lib/api-error"
+
+/** Quantidade de leituras retornadas na listagem rapida (modal do dashboard). */
+const LIMITE_LEITURAS = 50
 
 export async function GET() {
   try {
@@ -35,7 +38,9 @@ export async function GET() {
       .leftJoin(edificacoes, eq(sensores.edificacaoId, edificacoes.id))
       .leftJoin(clientes, eq(leituras.clienteId, clientes.id))
       .where(and(...conditions))
-      .limit(50)
+      // Mais recentes primeiro; `id` desempata leituras do mesmo instante.
+      .orderBy(desc(leituras.lidaEm), desc(leituras.id))
+      .limit(LIMITE_LEITURAS)
 
     return NextResponse.json(dados)
   } catch (err) {

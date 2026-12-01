@@ -1,7 +1,7 @@
 import { getSession } from "@/lib/cliente"
 import { db } from "@/lib/db"
 import { leituras } from "@/lib/db/schema/leituras"
-import { eq, and } from "drizzle-orm"
+import { eq, and, desc } from "drizzle-orm"
 
 export default async function LeiturasPage() {
   const { session, clienteId, isSuper } = await getSession()
@@ -14,6 +14,8 @@ export default async function LeiturasPage() {
   const lista = await db.select()
     .from(leituras)
     .where(and(...conditions))
+    // Mais recentes primeiro, com `id` como desempate.
+    .orderBy(desc(leituras.lidaEm), desc(leituras.id))
     .limit(50)
 
   return (
@@ -38,7 +40,14 @@ export default async function LeiturasPage() {
                     {String(leitura.valor)} {leitura.unidade}
                   </p>
                   <span className="text-xs text-[var(--text-secondary)]">
-                    {leitura.lidaEm?.toLocaleString("pt-BR")}
+                    {leitura.lidaEm?.toLocaleString("pt-BR", {
+                      timeZone: "America/Sao_Paulo",
+                      day: "2-digit",
+                      month: "2-digit",
+                      year: "2-digit",
+                      hour: "2-digit",
+                      minute: "2-digit",
+                    })}
                   </span>
                 </div>
                 {leitura.topicoMqtt && (
