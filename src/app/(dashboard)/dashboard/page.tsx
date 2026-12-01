@@ -7,14 +7,16 @@ import { notificacoes } from "@/lib/db/schema/notificacoes"
 import { eq, and, inArray, sql } from "drizzle-orm"
 import { DashboardCards } from "@/components/dashboard-cards"
 import { ReadingsChart } from "./chart"
+import { buscarPontosGrafico } from "@/lib/leituras-grafico"
+import { normalizarIntervalo, rotuloIntervalo } from "@/lib/intervalos-grafico"
 
-// Quantidade de leituras trazidas para o grafico (historico) e para a lista.
-const LIMITE_LEITURAS = 200
+// Quantidade de leituras cruas para a lista "Últimas Leituras".
+const LIMITE_LISTA_LEITURAS = 50
 
 export default async function DashboardPage({
   searchParams,
 }: {
-  searchParams: { edificacao_id?: string; tipo_sensor?: string }
+  searchParams: { edificacao_id?: string; tipo_sensor?: string; intervalo?: string }
 }) {
   const { session, clienteId, isSuper } = await getSession()
   if (!session) {
@@ -27,6 +29,7 @@ export default async function DashboardPage({
     if (!isNaN(parsed) && parsed > 0) edificacaoId = parsed
   }
   const tipoSensor = searchParams?.tipo_sensor?.trim() || null
+  const intervaloMinutos = normalizarIntervalo(searchParams?.intervalo)
 
   // SUPER padrao: iniciar no primeiro edificio de exemplo
   if (!searchParams?.edificacao_id && isSuper && !edificacaoId) {
@@ -51,8 +54,7 @@ export default async function DashboardPage({
     db.select({ count: sql<number>`count(*)` }).from(notificacoes).where(and(...onlyCliente(notificacoes))),
   ])
 
-  const [ultimasLeiturasRaw, listaEdificacoes, listaSensores] = await Promise.all([
-    db.select().from(leituras).where(and(...onlyCliente(leituras))).orderBy(sql`lida_em DESC`).limit(LIMITE_LEITURAS),
+  const [listaEdificacoes, listaSensores] = await Promise.all([
     db.select({ id: edificacoes.id, nome: edificacoes.nome }).from(edificacoes).where(and(...clienteFilter(edificacoes))),
     db.select({
       id: sensores.id,
@@ -63,22 +65,31 @@ export default async function DashboardPage({
     }).from(sensores).where(and(...clienteFilter(sensores))),
   ])
 
-  let ultimasLeituras = ultimasLeiturasRaw
-  if (edificacaoId) {
-    const sensorIdsDoPredio = listaSensores
-      .filter((s) => s.edificacaoId === edificacaoId)
-      .map((s) => s.id)
-    if (sensorIdsDoPredio.length > 0) {
-      ultimasLeituras = await db
-        .select()
-        .from(leituras)
-        .where(and(...onlyCliente(leituras), inArray(leituras.sensorId, sensorIdsDoPredio)))
-        .orderBy(sql`lida_em DESC`)
-        .limit(LIMITE_LEITURAS)
-    } else {
-      ultimasLeituras = []
-    }
-  }
+  // Quando ha edificacao selecionada, o escopo sao os sensores dela.
+  // `null` significa "todos os sensores do cliente".
+  const sensorIdsEscopo = edificacaoId
+    ? listaSensores.filter((s) => s.edificacaoId === edificacaoId).map((s) => s.id)
+    : null
+
+  const filtrosLista = [...onlyCliente(leituras)]
+  if (sensorIdsEscopo) filtrosLista.push(inArray(leituras.sensorId, sensorIdsEscopo))
+
+  const [ultimasLeituras, pontosGrafico] = await Promise.all([
+    sensorIdsEscopo && sensorIdsEscopo.length === 0
+      ? Promise.resolve([] as (typeof leituras.$inferSelect)[])
+      : db
+          .select()
+          .from(leituras)
+          .where(and(...filtrosLista))
+          .orderBy(sql`lida_em DESC`)
+          .limit(LIMITE_LISTA_LEITURAS),
+    buscarPontosGrafico({
+      clienteId: clienteId ?? null,
+      isSuper,
+      sensorIds: sensorIdsEscopo,
+      intervaloMinutos,
+    }),
+  ])
 
   const sensorNomes: Record<number, string> = {}
   for (const s of listaSensores) sensorNomes[s.id] = s.nome
@@ -102,12 +113,14 @@ export default async function DashboardPage({
       <DashboardCards counts={counts} />
 
       <ReadingsChart
-        data={ultimasLeituras}
+        data={pontosGrafico}
         sensorNomes={sensorNomes}
         sensores={listaSensores}
         edificacoes={listaEdificacoes}
         edificacaoId={edificacaoId}
         tipoSensor={tipoSensor}
+        intervaloMinutos={intervaloMinutos}
+        rotuloIntervalo={rotuloIntervalo(intervaloMinutos)}
       />
 
       <div className="rounded-xl border border-[var(--border)] bg-[var(--bg-primary)] shadow-sm">
@@ -131,7 +144,14 @@ export default async function DashboardPage({
                   </p>
                 </div>
                 <span className="text-xs text-[var(--text-secondary)]">
-                  {leitura.lidaEm?.toLocaleString("pt-BR")}
+                  {leitura.lidaEm?.toLocaleString("pt-BR", {
+                    timeZone: "America/Sao_Paulo",
+                    day: "2-digit",
+                    month: "2-digit",
+                    year: "2-digit",
+                    hour: "2-digit",
+                    minute: "2-digit",
+                  })}
                 </span>
               </div>
             ))}

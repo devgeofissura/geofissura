@@ -6,6 +6,7 @@ import {
   LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Legend,
 } from "recharts"
 import { Modal } from "@/components/ui/modal"
+import { INTERVALOS_GRAFICO } from "@/lib/intervalos-grafico"
 import { calcularDominioY, converterValor } from "./chart-domain"
 
 interface Leitura {
@@ -14,6 +15,7 @@ interface Leitura {
   valor: string | null
   unidade: string | null
   lidaEm: Date | null
+  lidaRealEm?: Date | null
   topicoMqtt: string | null
 }
 
@@ -32,11 +34,29 @@ interface EdificacaoInfo {
 
 const cores = ["#10b981", "#f59e0b", "#ef4444", "#3b82f6", "#8b5cf6", "#ec4899"]
 
-function urlComFiltros(edificacaoParam: string, tipo: string | null) {
+function urlComFiltros(
+  edificacaoParam: string,
+  tipo: string | null,
+  intervaloMinutos: number
+) {
   const params = new URLSearchParams()
   params.set("edificacao_id", edificacaoParam)
   if (tipo) params.set("tipo_sensor", tipo)
+  if (intervaloMinutos && intervaloMinutos !== 1) {
+    params.set("intervalo", String(intervaloMinutos))
+  }
   return `/dashboard?${params.toString()}`
+}
+
+function formatarDataHora(data: Date) {
+  return data.toLocaleString("pt-BR", {
+    day: "2-digit",
+    month: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+    // Blocos sao alinhados a America/Sao_Paulo; exibimos no mesmo fuso.
+    timeZone: "America/Sao_Paulo",
+  })
 }
 
 export function ReadingsChart({
@@ -46,6 +66,8 @@ export function ReadingsChart({
   edificacoes,
   edificacaoId,
   tipoSensor,
+  intervaloMinutos,
+  rotuloIntervalo,
 }: {
   data: Leitura[]
   sensorNomes: Record<number, string>
@@ -53,6 +75,8 @@ export function ReadingsChart({
   edificacoes: EdificacaoInfo[]
   edificacaoId: number | null
   tipoSensor: string | null
+  intervaloMinutos: number
+  rotuloIntervalo: string
 }) {
   const router = useRouter()
   const [modalSensorId, setModalSensorId] = useState<number | null>(null)
@@ -63,6 +87,7 @@ export function ReadingsChart({
     return data.map((d) => ({
       ...d,
       lidaEm: d.lidaEm ? new Date(d.lidaEm) : null,
+      lidaRealEm: d.lidaRealEm ? new Date(d.lidaRealEm) : null,
     }))
   }, [data])
 
@@ -111,19 +136,18 @@ export function ReadingsChart({
 
     const agrupadas: Record<string, any> = {}
     for (const d of ordenadas) {
-      const chave = d.lidaEm
-        ? d.lidaEm.toLocaleString("pt-BR", {
-            day: "2-digit",
-            month: "2-digit",
-            hour: "2-digit",
-            minute: "2-digit",
-          })
-        : ""
+      const chave = d.lidaEm ? d.lidaEm.toISOString() : ""
       if (!agrupadas[chave]) {
-        agrupadas[chave] = { time: chave }
+        agrupadas[chave] = {
+          time: d.lidaEm ? formatarDataHora(d.lidaEm) : "",
+          bucketEm: chave,
+        }
         for (const sid of sensorIdsVisiveis) agrupadas[chave][`v${sid}`] = null
       }
       agrupadas[chave][`v${d.sensorId}`] = converterValor(d.valor)
+      agrupadas[chave][`real${d.sensorId}`] = d.lidaRealEm
+        ? d.lidaRealEm.toISOString()
+        : null
     }
     return Object.values(agrupadas)
   }, [dados, sensorIdsVisiveis])
@@ -173,16 +197,16 @@ export function ReadingsChart({
 
     const agrupadas: Record<string, any> = {}
     for (const d of ordenadas) {
-      const chave = d.lidaEm
-        ? d.lidaEm.toLocaleString("pt-BR", {
-            day: "2-digit",
-            month: "2-digit",
-            hour: "2-digit",
-            minute: "2-digit",
-          })
-        : ""
+      const chave = d.lidaEm ? d.lidaEm.toISOString() : ""
       const valor = converterValor(d.valor)
-      if (!agrupadas[chave]) agrupadas[chave] = { time: chave, valor }
+      if (!agrupadas[chave]) {
+        agrupadas[chave] = {
+          time: d.lidaEm ? formatarDataHora(d.lidaEm) : "",
+          bucketEm: chave,
+          lidaRealEm: d.lidaRealEm ? d.lidaRealEm.toISOString() : null,
+          valor,
+        }
+      }
     }
     return Object.values(agrupadas)
   }, [modalSensorId, dados])
@@ -209,8 +233,9 @@ export function ReadingsChart({
               Leituras ao Longo do Tempo
             </h2>
             <p className="mt-1 text-xs text-[var(--text-secondary)]">
-              Mostrando {sensorIdsVisiveis.length} sensor(es) · {chartData.length} leitura(s)
+              Mostrando {sensorIdsVisiveis.length} sensor(es) · {chartData.length} ponto(s)
               {tipoSensor ? ` · tipo: ${tipoSensor}` : ""}
+              {intervaloMinutos > 1 ? ` · intervalo: ${rotuloIntervalo}` : ""}
             </p>
           </div>
           <div className="flex flex-wrap gap-2">
@@ -218,7 +243,9 @@ export function ReadingsChart({
               aria-label="Filtrar por edificação"
               value={edificacaoParam}
               onChange={(e) => {
-                router.push(urlComFiltros(e.target.value || "0", tipoSensor))
+                router.push(
+                  urlComFiltros(e.target.value || "0", tipoSensor, intervaloMinutos)
+                )
               }}
               className="h-8 rounded-md border border-gray-300 bg-white px-2 text-xs text-gray-900"
             >
@@ -233,7 +260,9 @@ export function ReadingsChart({
               aria-label="Filtrar por tipo de sensor"
               value={tipoSensor ?? ""}
               onChange={(e) => {
-                router.push(urlComFiltros(edificacaoParam, e.target.value || null))
+                router.push(
+                  urlComFiltros(edificacaoParam, e.target.value || null, intervaloMinutos)
+                )
               }}
               className="h-8 rounded-md border border-gray-300 bg-white px-2 text-xs text-gray-900"
             >
@@ -244,6 +273,22 @@ export function ReadingsChart({
               {tiposDisponiveis.map((tipo) => (
                 <option key={tipo} value={tipo}>
                   {tipo}
+                </option>
+              ))}
+            </select>
+            <select
+              aria-label="Intervalo de agregação do gráfico"
+              value={String(intervaloMinutos)}
+              onChange={(e) => {
+                router.push(
+                  urlComFiltros(edificacaoParam, tipoSensor, Number(e.target.value) || 1)
+                )
+              }}
+              className="h-8 rounded-md border border-gray-300 bg-white px-2 text-xs text-gray-900"
+            >
+              {INTERVALOS_GRAFICO.map((item) => (
+                <option key={item.minutos} value={item.minutos}>
+                  {item.rotulo}
                 </option>
               ))}
             </select>
@@ -279,11 +324,29 @@ export function ReadingsChart({
                   borderRadius: "8px",
                   fontSize: "12px",
                 }}
-                formatter={(value: number, name: string) => {
+                labelFormatter={(label: string, payload: any[]) => {
+                  if (intervaloMinutos <= 1) return label
+                  const iso = payload?.[0]?.payload?.bucketEm
+                  if (!iso) return label
+                  const inicio = new Date(iso)
+                  const fim = new Date(inicio.getTime() + intervaloMinutos * 60000 - 60000)
+                  return `${formatarDataHora(inicio)} – ${formatarDataHora(fim)}`
+                }}
+                formatter={(value: number, name: string, item: any) => {
                   const id = Number(String(name).replace(/^v/, ""))
                   const info = sensoresPorId.get(id)
                   const unidade = info?.unidade ? ` ${info.unidade}` : ""
-                  return [`${value}${unidade}`, info?.nome ?? name]
+                  let rotuloSerie = info?.nome ?? name
+                  if (intervaloMinutos > 1) {
+                    const iso = item?.payload?.[`real${id}`]
+                    if (iso) {
+                      rotuloSerie = `${rotuloSerie} · última leitura ${new Date(iso).toLocaleTimeString(
+                        "pt-BR",
+                        { hour: "2-digit", minute: "2-digit", timeZone: "America/Sao_Paulo" }
+                      )}`
+                    }
+                  }
+                  return [`${value}${unidade}`, rotuloSerie]
                 }}
               />
               <Legend
@@ -339,7 +402,9 @@ export function ReadingsChart({
         {modalSensorId && (
           <div>
             <p className="text-xs text-[var(--text-secondary)] mb-4">
-              Leituras individuais do sensor
+              {intervaloMinutos > 1
+                ? `Cada ponto é a última leitura do bloco de ${rotuloIntervalo}`
+                : "Leituras individuais do sensor"}
               {sensorModal?.tipoSensor ? ` · ${sensorModal.tipoSensor}` : ""}
             </p>
             {modalChartData.length === 0 ? (
@@ -363,10 +428,31 @@ export function ReadingsChart({
                       borderRadius: "8px",
                       fontSize: "12px",
                     }}
-                    formatter={(value: number) => [
-                      `${value}${sensorModal?.unidade ? ` ${sensorModal.unidade}` : ""}`,
-                      "Valor",
-                    ]}
+                    labelFormatter={(label: string, payload: any[]) => {
+                      if (intervaloMinutos <= 1) return label
+                      const iso = payload?.[0]?.payload?.bucketEm
+                      if (!iso) return label
+                      const inicio = new Date(iso)
+                      const fim = new Date(inicio.getTime() + intervaloMinutos * 60000 - 60000)
+                      return `${formatarDataHora(inicio)} – ${formatarDataHora(fim)}`
+                    }}
+                    formatter={(value: number, _name: string, item: any) => {
+                      const unidade = sensorModal?.unidade ? ` ${sensorModal.unidade}` : ""
+                      const rotuloPartes = [`${value}${unidade}`]
+                      if (intervaloMinutos > 1) {
+                        const iso = item?.payload?.lidaRealEm
+                        if (iso) {
+                          rotuloPartes.push(
+                            `lida às ${new Date(iso).toLocaleTimeString("pt-BR", {
+                              hour: "2-digit",
+                              minute: "2-digit",
+                              timeZone: "America/Sao_Paulo",
+                            })}`
+                          )
+                        }
+                      }
+                      return [rotuloPartes.join(" · "), "Valor"]
+                    }}
                   />
                   <Line
                     type="monotone"
