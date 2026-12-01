@@ -11,7 +11,7 @@ import { ReadingsChart } from "./chart"
 export default async function DashboardPage({
   searchParams,
 }: {
-  searchParams: { edificacao_id?: string }
+  searchParams: { edificacao_id?: string; tipo_sensor?: string }
 }) {
   const { session, clienteId, isSuper } = await getSession()
   if (!session) {
@@ -23,6 +23,8 @@ export default async function DashboardPage({
     const parsed = Number(searchParams.edificacao_id)
     if (!isNaN(parsed) && parsed > 0) edificacaoId = parsed
   }
+  const tipoSensor = searchParams?.tipo_sensor?.trim() || null
+
   // SUPER padrao: iniciar no primeiro edificio de exemplo
   if (!searchParams?.edificacao_id && isSuper && !edificacaoId) {
     edificacaoId = 1
@@ -49,7 +51,13 @@ export default async function DashboardPage({
   const [ultimasLeiturasRaw, listaEdificacoes, listaSensores] = await Promise.all([
     db.select().from(leituras).where(and(...onlyCliente(leituras))).orderBy(sql`lida_em DESC`).limit(50),
     db.select({ id: edificacoes.id, nome: edificacoes.nome }).from(edificacoes).where(and(...clienteFilter(edificacoes))),
-    db.select({ id: sensores.id, nome: sensores.nome, edificacaoId: sensores.edificacaoId }).from(sensores).where(and(...clienteFilter(sensores))),
+    db.select({
+      id: sensores.id,
+      nome: sensores.nome,
+      edificacaoId: sensores.edificacaoId,
+      tipoSensor: sensores.tipoSensor,
+      unidade: sensores.unidade,
+    }).from(sensores).where(and(...clienteFilter(sensores))),
   ])
 
   let ultimasLeituras = ultimasLeiturasRaw
@@ -96,6 +104,7 @@ export default async function DashboardPage({
         sensores={listaSensores}
         edificacoes={listaEdificacoes}
         edificacaoId={edificacaoId}
+        tipoSensor={tipoSensor}
       />
 
       <div className="rounded-xl border border-[var(--border)] bg-[var(--bg-primary)] shadow-sm">

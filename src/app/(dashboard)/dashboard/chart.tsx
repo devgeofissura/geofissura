@@ -20,6 +20,8 @@ interface SensorInfo {
   id: number
   nome: string
   edificacaoId: number
+  tipoSensor: string | null
+  unidade: string | null
 }
 
 interface EdificacaoInfo {
@@ -29,21 +31,32 @@ interface EdificacaoInfo {
 
 const cores = ["#10b981", "#f59e0b", "#ef4444", "#3b82f6", "#8b5cf6", "#ec4899"]
 
+function urlComFiltros(edificacaoParam: string, tipo: string | null) {
+  const params = new URLSearchParams()
+  params.set("edificacao_id", edificacaoParam)
+  if (tipo) params.set("tipo_sensor", tipo)
+  return `/dashboard?${params.toString()}`
+}
+
 export function ReadingsChart({
   data,
   sensorNomes,
   sensores,
   edificacoes,
   edificacaoId,
+  tipoSensor,
 }: {
   data: Leitura[]
   sensorNomes: Record<number, string>
   sensores: SensorInfo[]
   edificacoes: EdificacaoInfo[]
   edificacaoId: number | null
+  tipoSensor: string | null
 }) {
   const router = useRouter()
   const [modalSensorId, setModalSensorId] = useState<number | null>(null)
+
+  const edificacaoParam = edificacaoId ? String(edificacaoId) : "0"
 
   const dados = useMemo(() => {
     return data.map((d) => ({
@@ -52,18 +65,42 @@ export function ReadingsChart({
     }))
   }, [data])
 
+  const sensoresPorId = useMemo(() => {
+    const mapa = new Map<number, SensorInfo>()
+    for (const sensor of sensores) mapa.set(sensor.id, sensor)
+    return mapa
+  }, [sensores])
+
   const todosSensorIds = useMemo(() => {
     const ids = new Set(dados.map((d) => d.sensorId))
     return Array.from(ids)
   }, [dados])
 
-  const sensorIdsVisiveis = useMemo(() => {
+  const sensorIdsDaEdificacao = useMemo(() => {
     if (!edificacaoId) return todosSensorIds
     const idsNaEdificacao = new Set(
       sensores.filter((s) => s.edificacaoId === edificacaoId).map((s) => s.id)
     )
     return todosSensorIds.filter((id) => idsNaEdificacao.has(id))
   }, [edificacaoId, todosSensorIds, sensores])
+
+  const tiposDisponiveis = useMemo(() => {
+    const tipos = new Set<string>()
+    for (const id of sensorIdsDaEdificacao) {
+      const tipo = sensoresPorId.get(id)?.tipoSensor
+      if (tipo) tipos.add(tipo)
+    }
+    return Array.from(tipos).sort((a, b) => a.localeCompare(b, "pt-BR"))
+  }, [sensorIdsDaEdificacao, sensoresPorId])
+
+  const sensorIdsVisiveis = useMemo(() => {
+    if (!tipoSensor) return sensorIdsDaEdificacao
+    return sensorIdsDaEdificacao.filter(
+      (id) => sensoresPorId.get(id)?.tipoSensor === tipoSensor
+    )
+  }, [tipoSensor, sensorIdsDaEdificacao, sensoresPorId])
+
+  const sensorModal = modalSensorId ? sensoresPorId.get(modalSensorId) : undefined
 
   const chartData = useMemo(() => {
     if (sensorIdsVisiveis.length === 0) return []
@@ -114,38 +151,64 @@ export function ReadingsChart({
   return (
     <>
       <div className="rounded-xl border border-[var(--border)] bg-[var(--bg-primary)] p-6 shadow-sm">
-        <div className="flex items-center justify-between mb-4">
-          <h2 className="text-sm font-medium text-[var(--text-secondary)]">
-            Leituras ao Longo do Tempo
-          </h2>
-          <select
-            value={edificacaoId ?? ""}
-            onChange={(e) => {
-              const val = e.target.value
-              if (val) {
-                router.push(`/dashboard?edificacao_id=${val}`)
-              } else {
-                router.push("/dashboard?edificacao_id=0")
-              }
-            }}
-            className="h-8 rounded-md border border-gray-300 bg-white px-2 text-xs text-gray-900"
-          >
-            <option value="">Todas as edificações</option>
-            {edificacoes.map((ed) => (
-              <option key={ed.id} value={ed.id}>
-                {ed.nome}
-              </option>
-            ))}
-          </select>
+        <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <div>
+            <h2 className="text-sm font-medium text-[var(--text-secondary)]">
+              Leituras ao Longo do Tempo
+            </h2>
+            <p className="mt-1 text-xs text-[var(--text-secondary)]">
+              Mostrando {sensorIdsVisiveis.length} sensor(es)
+              {tipoSensor ? ` · tipo: ${tipoSensor}` : ""}
+            </p>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            <select
+              aria-label="Filtrar por edificação"
+              value={edificacaoParam}
+              onChange={(e) => {
+                router.push(urlComFiltros(e.target.value || "0", tipoSensor))
+              }}
+              className="h-8 rounded-md border border-gray-300 bg-white px-2 text-xs text-gray-900"
+            >
+              <option value="0">Todas as edificações</option>
+              {edificacoes.map((ed) => (
+                <option key={ed.id} value={ed.id}>
+                  {ed.nome}
+                </option>
+              ))}
+            </select>
+            <select
+              aria-label="Filtrar por tipo de sensor"
+              value={tipoSensor ?? ""}
+              onChange={(e) => {
+                router.push(urlComFiltros(edificacaoParam, e.target.value || null))
+              }}
+              className="h-8 rounded-md border border-gray-300 bg-white px-2 text-xs text-gray-900"
+            >
+              <option value="">Todos os tipos</option>
+              {tipoSensor && !tiposDisponiveis.includes(tipoSensor) && (
+                <option value={tipoSensor}>{tipoSensor}</option>
+              )}
+              {tiposDisponiveis.map((tipo) => (
+                <option key={tipo} value={tipo}>
+                  {tipo}
+                </option>
+              ))}
+            </select>
+          </div>
         </div>
 
         {dados.length === 0 ? (
           <p className="text-sm text-[var(--text-secondary)] text-center py-8">
             Nenhuma leitura registrada ainda
           </p>
-        ) : sensorIdsVisiveis.length === 0 ? (
+        ) : sensorIdsDaEdificacao.length === 0 ? (
           <p className="text-sm text-[var(--text-secondary)] text-center py-8">
             Nenhum sensor encontrado para esta edificação
+          </p>
+        ) : sensorIdsVisiveis.length === 0 ? (
+          <p className="text-sm text-[var(--text-secondary)] text-center py-8">
+            Nenhum sensor do tipo &quot;{tipoSensor}&quot; com leituras nesta edificação
           </p>
         ) : (
           <ResponsiveContainer width="100%" height={300}>
@@ -160,15 +223,21 @@ export function ReadingsChart({
                   borderRadius: "8px",
                   fontSize: "12px",
                 }}
-                formatter={(value: number, name: string) => [
-                  value,
-                  sensorNomes[Number(name.replace("v", ""))] ?? name,
-                ]}
+                formatter={(value: number, name: string) => {
+                  const id = Number(String(name).replace(/^v/, ""))
+                  const info = sensoresPorId.get(id)
+                  const unidade = info?.unidade ? ` ${info.unidade}` : ""
+                  return [`${value}${unidade}`, info?.nome ?? name]
+                }}
               />
               <Legend
-                formatter={(value: string) =>
-                  sensorNomes[Number(value.replace("v", ""))] ?? value
-                }
+                formatter={(value: string) => {
+                  const id = Number(String(value).replace(/^v/, ""))
+                  const info = sensoresPorId.get(id)
+                  return info
+                    ? `${info.nome}${info.unidade ? ` (${info.unidade})` : ""}`
+                    : value
+                }}
                 wrapperStyle={{ fontSize: "11px", paddingTop: "8px" }}
               />
               {sensorIdsVisiveis.map((sid, i) => (
@@ -203,12 +272,19 @@ export function ReadingsChart({
       <Modal
         open={modalSensorId !== null}
         onClose={() => setModalSensorId(null)}
-        title={modalSensorId ? sensorNomes[modalSensorId] ?? `Sensor #${modalSensorId}` : ""}
+        title={
+          sensorModal
+            ? `${sensorModal.nome}${sensorModal.unidade ? ` (${sensorModal.unidade})` : ""}`
+            : modalSensorId
+              ? `Sensor #${modalSensorId}`
+              : ""
+        }
       >
         {modalSensorId && (
           <div>
             <p className="text-xs text-[var(--text-secondary)] mb-4">
               Leituras individuais do sensor
+              {sensorModal?.tipoSensor ? ` · ${sensorModal.tipoSensor}` : ""}
             </p>
             {modalChartData.length === 0 ? (
               <p className="text-sm text-[var(--text-secondary)] text-center py-8">
@@ -227,6 +303,10 @@ export function ReadingsChart({
                       borderRadius: "8px",
                       fontSize: "12px",
                     }}
+                    formatter={(value: number) => [
+                      `${value}${sensorModal?.unidade ? ` ${sensorModal.unidade}` : ""}`,
+                      "Valor",
+                    ]}
                   />
                   <Line
                     type="monotone"
