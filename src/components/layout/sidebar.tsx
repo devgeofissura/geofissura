@@ -8,6 +8,7 @@ import {
   Building2,
   Cpu,
   Activity,
+  Waves,
   FileText,
   Bell,
   Settings,
@@ -40,6 +41,12 @@ const NAV_ITENS = [
     titulo: "Leituras",
     href: "/leituras",
     icon: Activity,
+    roles: ["SUPER", "ADMIN", "USER", "VIEWER"],
+  },
+  {
+    titulo: "Boias",
+    href: "/boias",
+    icon: Waves,
     roles: ["SUPER", "ADMIN", "USER", "VIEWER"],
   },
   {

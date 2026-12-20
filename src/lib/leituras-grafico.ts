@@ -41,11 +41,13 @@ export async function buscarPontosGrafico(opts: {
   /** `null` = todos os sensores do cliente; array vazio = nenhum. */
   sensorIds: number[] | null
   intervaloMinutos: number
+  /** Escopo ampliado (ADMIN com filiais). Quando ausente, usa `clienteId`. */
+  clienteIds?: number[] | null
 }): Promise<PontoGrafico[]> {
-  const { clienteId, isSuper, sensorIds, intervaloMinutos } = opts
+  const { clienteId, isSuper, sensorIds, intervaloMinutos, clienteIds } = opts
 
   if (sensorIds && sensorIds.length === 0) return []
-  if (!isSuper && clienteId === null) return []
+  if (!isSuper && clienteIds === undefined && clienteId === null) return []
 
   const bucketSegundos = intervaloMinutos * 60
   const janelaMinutos = intervaloMinutos * BLOCOS_POR_JANELA
@@ -55,7 +57,14 @@ export async function buscarPontosGrafico(opts: {
     // depender do TimeZone da sessao do banco.
     sql`lida_em >= (now() AT TIME ZONE 'UTC') - make_interval(mins => ${janelaMinutos}::int)`,
   ]
-  if (!isSuper) condicoes.push(sql`cliente_id = ${clienteId}`)
+  if (!isSuper) {
+    if (clienteIds) {
+      const ids = sql.join(clienteIds.map((id) => sql`${id}`), sql`, `)
+      condicoes.push(sql`cliente_id in (${ids})`)
+    } else {
+      condicoes.push(sql`cliente_id = ${clienteId}`)
+    }
+  }
   if (sensorIds) {
     condicoes.push(
       sql`sensor_id in (${sql.join(sensorIds.map((id) => sql`${id}`), sql`, `)})`
