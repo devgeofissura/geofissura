@@ -17,14 +17,19 @@ import {
   Menu,
   X,
   Shield,
-  BarChart3,
-  Bell,
   Smartphone,
+  Waves,
+  Droplets,
+  Mountain,
+  Gauge,
+  Radio,
+  ShieldAlert,
 } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { NeonBackground } from "@/components/landing/neon-background"
 
 const navLinks = [
+  { label: "O que monitoramos", href: "#monitoramos" },
   { label: "Recursos", href: "#recursos" },
   { label: "Como Funciona", href: "#como-funciona" },
   { label: "Planos", href: "#planos" },
@@ -35,7 +40,7 @@ const features = [
   {
     icon: Activity,
     title: "Monitoramento em Tempo Real",
-    description: "Sensores IoT transmitem dados de fissuras, inclinação e umidade 24/7 com alertas instantâneos.",
+    description: "Sensores IoT transmitem dados de fissuras, inclinação, nível de água e umidade 24/7 com alertas instantâneos.",
   },
   {
     icon: LineChart,
@@ -61,6 +66,45 @@ const features = [
     icon: Smartphone,
     title: "Acesso Mobile",
     description: "Acompanhe suas edificações de qualquer lugar com interface responsiva e otimizada.",
+  },
+]
+
+const monitoramento = [
+  {
+    icon: Activity,
+    title: "Fissuras e trincas",
+    description:
+      "Acompanhe a abertura e a evolução das fissuras em tempo real, antes que se tornem um risco maior.",
+  },
+  {
+    icon: Waves,
+    title: "Enchentes e nível da água",
+    description:
+      "Boias e sensores de nível avisam quando a água sobe, dando tempo para agir.",
+  },
+  {
+    icon: Mountain,
+    title: "Barragens",
+    description:
+      "Monitore deslocamento, inclinação e pressão estrutural 24 horas por dia.",
+  },
+  {
+    icon: Gauge,
+    title: "Movimentação estrutural",
+    description:
+      "Detecte inclinações e deformações com alertas imediatos para sua equipe.",
+  },
+  {
+    icon: Droplets,
+    title: "Umidade e temperatura",
+    description:
+      "Condições ambientais sob controle para antecipar falhas e deterioração.",
+  },
+  {
+    icon: Radio,
+    title: "E muito mais",
+    description:
+      "Integre novos sensores e pontos de risco conforme a necessidade da sua operação.",
   },
 ]
 
@@ -190,13 +234,15 @@ export function LandingPage() {
             <div className="mx-auto max-w-3xl text-center">
               <h1 className="text-3xl font-bold tracking-tight text-white md:text-5xl lg:text-6xl">
                 Monitoramento inteligente de{" "}
-                <span className="gradient-text">edificações</span>
+                <span className="gradient-text">
+                  fissuras, enchentes e barragens
+                </span>
               </h1>
 
               <p className="mt-4 text-base text-white/60 md:text-lg">
-                Plataforma completa para monitoramento de fissuras, trincas e
-                movimentações estruturais com sensores IoT, alertas em tempo real
-                e relatórios automáticos.
+                Sensores IoT e alertas em tempo real para edificações, barragens
+                e áreas de risco. Antecipe problemas, ajude a evitar desastres e
+                salve vidas com a GeoFissura.
               </p>
 
               <div className="mt-10 flex flex-col items-center justify-center gap-4 sm:flex-row">
@@ -325,6 +371,48 @@ export function LandingPage() {
           </div>
         </section>
 
+        <section id="monitoramos" className="border-b border-[var(--border)] py-20 md:py-32">
+          <div className="mx-auto max-w-7xl px-4 md:px-6">
+            <div className="mx-auto max-w-2xl text-center">
+              <div className="inline-flex items-center gap-2 rounded-full bg-emerald-500/10 px-4 py-1.5 text-sm font-medium text-emerald-600 dark:text-emerald-400">
+                <ShieldAlert className="h-4 w-4" />
+                Prevenção que protege vidas
+              </div>
+              <h2 className="mt-6 text-3xl font-bold md:text-4xl">
+                Monitoramos muito mais do que fissuras
+              </h2>
+              <p className="mt-4 text-lg text-[var(--text-secondary)]">
+                Da edificação à barragem, acompanhamos os pontos críticos que
+                podem virar desastre. Você recebe o alerta a tempo de agir.
+              </p>
+            </div>
+
+            <div className="mt-16 grid gap-6 md:grid-cols-2 lg:grid-cols-3">
+              {monitoramento.map((item) => {
+                const Icon = item.icon
+                return (
+                  <div
+                    key={item.title}
+                    className="rounded-xl border border-[var(--border)] bg-[var(--bg-primary)] p-6"
+                  >
+                    <div className="flex h-12 w-12 items-center justify-center rounded-lg bg-emerald-500/10 text-emerald-600 dark:text-emerald-400">
+                      <Icon className="h-6 w-6" />
+                    </div>
+                    <h3 className="mt-4 text-lg font-semibold">{item.title}</h3>
+                    <p className="mt-2 text-sm text-[var(--text-secondary)]">
+                      {item.description}
+                    </p>
+                  </div>
+                )
+              })}
+            </div>
+
+            <p className="mt-12 text-center text-base font-medium text-emerald-600 dark:text-emerald-400">
+              Monitorar para evitar desastres. Agir a tempo para salvar vidas.
+            </p>
+          </div>
+        </section>
+
         <section id="recursos" className="py-20 md:py-32">
           <div className="mx-auto max-w-7xl px-4 md:px-6">
             <div className="mx-auto max-w-2xl text-center">
@@ -382,7 +470,7 @@ export function LandingPage() {
           </div>
         </section>
 
-        <section className="py-20 md:py-32">
+        <section id="planos" className="py-20 md:py-32">
           <div className="mx-auto max-w-7xl px-4 md:px-6">
             <div className="relative overflow-hidden rounded-2xl bg-gradient-to-br from-emerald-600 to-emerald-800 px-6 py-16 text-center md:px-16">
               <div className="absolute inset-0 -z-10">
@@ -432,8 +520,8 @@ export function LandingPage() {
                 <span className="text-lg font-bold">GeoFissura</span>
               </div>
               <p className="mt-4 max-w-md text-sm text-[var(--text-secondary)]">
-                Plataforma de monitoramento inteligente de edificações. Soluções
-                completas para engenharia civil e construção civil.
+                Monitoramento inteligente de fissuras, enchentes, barragens e
+                muito mais. Soluções para evitar desastres e salvar vidas.
               </p>
             </div>
             <div>
